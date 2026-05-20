@@ -1,0 +1,51 @@
+# ============================================================================
+# Nvblox 3D Reconstruction Parameters
+# GPU-accelerated TSDF/ESDF mapping
+# ============================================================================
+/**:
+  ros__parameters:
+    # -- Frames ---------------------------------------------------------------
+    global_frame: "map"
+    robot_frame: "base_link"
+
+    # -- TSDF voxel settings --------------------------------------------------
+    voxel_size: 0.05                      # meters
+    tsdf_integrator_max_weight: 1000.0
+
+    # -- Color integration ----------------------------------------------------
+    color_integrator_max_integration_distance_m: 5.0
+
+    # -- Mesh (optional, for visualization) -----------------------------------
+    mesh_integrator_min_weight: 0.5
+    mesh_color_integrator_min_weight: 0.5
+
+    # -- ESDF (Euclidean Signed Distance Field) -------------------------------
+    esdf_mode: 1                          # 0=off, 1=2D, 2=3D
+    esdf_2d_min_height: 0.0
+    esdf_2d_max_height: 1.0
+    esdf_slice_height: 0.3                # Height of 2D slice for Nav2
+
+    # -- Occupancy (for Nav2 costmap) -----------------------------------------
+    occupancy_publication_enabled: true
+    occupancy_map_slice_height: 0.3       # meters above ground
+    occupancy_radius_m: 10.0              # radius around robot
+
+    # -- Back projection ------------------------------------------------------
+    lidar_width: 640
+    lidar_height: 480
+    lidar_fu: 385.0
+    lidar_fv: 385.0
+    lidar_cu: 320.0
+    lidar_cv: 240.0
+
+    # -- GPU memory -----------------------------------------------------------
+    max_tsdf_cache_size_mb: 512
+    max_esdf_cache_size_mb: 256
+    max_mesh_cache_size_mb: 128
+    max_occupancy_cache_size_mb: 64
+
+    # -- Map saving -----------------------------------------------------------
+    map_clearing_radius_m: -1.0           # -1 = disable clearing
+    map_output_dir: "/workspaces/ros2_framework/data/maps/nvblox"
+    save_map_at_exit: true
+    load_map_at_start: false

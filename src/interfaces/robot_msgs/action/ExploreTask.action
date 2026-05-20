@@ -1,0 +1,13 @@
+# Action: autonomous exploration task
+# Goal
+geometry_msgs/Polygon exploration_bounds  # ROI polygon
+float32 exploration_timeout               # seconds, 0=unlimited
+---
+# Result
+bool explored_all
+uint32 cells_explored
+float32 area_covered_m2
+---
+# Feedback
+geometry_msgs/Pose current_pose
+float32 exploration_progress_pct

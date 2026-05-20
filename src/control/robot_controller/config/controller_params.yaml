@@ -1,0 +1,28 @@
+# ============================================================================
+# Robot Controller Parameters
+# Differential drive kinematics
+# ============================================================================
+/**:
+  ros__parameters:
+    # -- Wheel configuration --------------------------------------------------
+    wheel_radius: 0.075                    # meters
+    wheel_separation: 0.35                # meters (track width)
+    max_linear_velocity: 0.5              # m/s
+    max_angular_velocity: 1.0             # rad/s
+    max_linear_acceleration: 0.5          # m/s^2
+    max_angular_acceleration: 1.0         # rad/s^2
+
+    # -- Motor command limits ------------------------------------------------
+    min_motor_pwm: -255
+    max_motor_pwm: 255
+
+    # -- Odometry -------------------------------------------------------------
+    encoder_counts_per_revolution: 1024
+    odom_frame_id: "odom"
+    base_frame_id: "base_link"
+    publish_tf: true
+    odom_publish_rate: 50.0               # Hz
+
+    # -- Safety ---------------------------------------------------------------
+    emergency_stop_timeout: 0.5           # seconds without cmd_vel triggers e-stop
+    watchdog_enabled: true

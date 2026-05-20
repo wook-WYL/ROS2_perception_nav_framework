@@ -1,0 +1,79 @@
+# ============================================================================
+# RealSense D435/D455 Camera Configuration
+# Optimized for Visual SLAM + Nvblox on Jetson
+# ============================================================================
+/**:
+  ros__parameters:
+    # -- Device ---------------------------------------------------------------
+    serial_no: ""
+    device_type: "d455"
+    usb_port_id: ""
+
+    # -- Enable streams -------------------------------------------------------
+    enable_color: true
+    enable_infra1: true
+    enable_infra2: true
+    enable_depth: true
+    enable_accel: true
+    enable_gyro: true
+    enable_sync: false                    # external hardware sync
+
+    # -- Stream resolutions & framerates --------------------------------------
+    depth_module.profile: "848x480x30"    # Z16 depth
+    color_module.profile: "848x480x30"    # RGB
+    infra_module.profile: "848x480x30"    # IR stereo pair
+
+    # -- Depth ----------------------------------------------------------------
+    depth_module.depth_profile: "848x480x30"
+    depth_module.enable_auto_exposure: true
+    depth_module.exposure: 8500
+    depth_module.gain: 16
+    depth_module.hdr_enabled: false
+    depth_module.emitter_enabled: 1       # 0=off, 1=laser, 2=auto
+    depth_module.emitter_on_off: false
+    depth_module.align_depth.enable: true
+    depth_module.depth_units: 0.001       # meters
+
+    # -- RGB camera -----------------------------------------------------------
+    rgb_camera.color_profile: "848x480x30"
+    rgb_camera.enable_auto_exposure: true
+    rgb_camera.exposure: 500
+    rgb_camera.gain: 64
+    rgb_camera.white_balance: 4000
+    rgb_camera.enable_auto_white_balance: true
+
+    # -- IR stereo ------------------------------------------------------------
+    infra_rgb: false                      # publish as mono
+
+    # -- IMU ------------------------------------------------------------------
+    accel_fps: 200
+    gyro_fps: 200
+    unite_imu_method: "linear_interpolation"
+    linear_accel_cov: 0.01
+    angular_velocity_cov: 0.01
+
+    # -- Filters --------------------------------------------------------------
+    filters: ""
+    color_qos: "SENSOR_DATA"
+    depth_qos: "SENSOR_DATA"
+    infra_qos: "SENSOR_DATA"
+    pointcloud.enable: true
+    pointcloud.stream_filter: 2           # 2=decimation
+    pointcloud.stream_index_filter: 2
+
+    # -- TF -------------------------------------------------------------------
+    base_frame_id: "camera_link"
+    depth_frame_id: "camera_depth_frame"
+    color_frame_id: "camera_color_frame"
+    infra1_frame_id: "camera_infra1_frame"
+    infra2_frame_id: "camera_infra2_frame"
+    accel_frame_id: "camera_accel_frame"
+    gyro_frame_id: "camera_gyro_frame"
+
+    # -- Advanced -------------------------------------------------------------
+    initial_reset: true
+    rosbag_filename: ""
+    clip_distance: 5.0                    # max depth (meters)
+    publish_tf: true
+    tf_publish_rate: 30.0
+    diagnostic_period: 1.0

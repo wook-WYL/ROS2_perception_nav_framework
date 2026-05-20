@@ -1,0 +1,21 @@
+# ============================================================================
+# Git Submodules — external dependencies pinned to specific versions
+# ============================================================================
+# Initialize: git submodule update --init --recursive
+# Update:     git submodule update --remote --recursive
+# ============================================================================
+
+# Isaac ROS Common (launch utils, interfaces, test helpers)
+[submodule "third_party/isaac_ros_common"]
+	path = third_party/isaac_ros_common
+	url = https://github.com/NVIDIA-ISAAC-ROS/isaac_ros_common.git
+	branch = release-3.2
+
+# Future submodules:
+# [submodule "third_party/isaac_ros_visual_slam"]
+# 	path = third_party/isaac_ros_visual_slam
+# 	url = https://github.com/NVIDIA-ISAAC-ROS/isaac_ros_visual_slam.git
+# 	branch = release-3.2
+[submodule "src/drivers/camera_driver/OrbbecSDK_ROS2"]
+	path = src/drivers/camera_driver/OrbbecSDK_ROS2
+	url = https://github.com/orbbec/OrbbecSDK_ROS2.git
