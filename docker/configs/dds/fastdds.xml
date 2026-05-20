@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ======================================================================= -->
+<!-- Fast-DDS Configuration — Template (copied to config/environment/) -->
+<!-- ======================================================================= -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <participant profile_name="default_participant" is_default_profile="true">
+    <rtps>
+      <builtin>
+        <initialPeersList>
+          <locator>
+            <udpv4><address>127.0.0.1</address></udpv4>
+          </locator>
+        </initialPeersList>
+        <discovery_config>
+          <simpleEDP>
+            <PUBWRITER_SUBREADER>true</PUBWRITER_SUBREADER>
+            <PUBREADER_SUBWRITER>true</PUBREADER_SUBWRITER>
+          </simpleEDP>
+        </discovery_config>
+        <metatrafficUnicastLocator>
+          <locator>
+            <udpv4><address>127.0.0.1</address></udpv4>
+          </locator>
+        </metatrafficUnicastLocator>
+      </builtin>
+      <name>ros2_framework</name>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>UDPv4Transport</transport_id>
+      <type>UDPv4</type>
+      <sendBufferSize>1048576</sendBufferSize>
+      <receiveBufferSize>1048576</receiveBufferSize>
+      <TTL>1</TTL>
+      <maxMessageSize>65500</maxMessageSize>
+    </transport_descriptor>
+    <transport_descriptor>
+      <transport_id>SHMTransport</transport_id>
+      <type>SHM</type>
+      <enabled>false</enabled>
+    </transport_descriptor>
+  </transport_descriptors>
+</profiles>

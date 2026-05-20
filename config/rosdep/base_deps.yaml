@@ -1,0 +1,38 @@
+# ============================================================================
+# Custom rosdep rules for packages not in the public rosdistro
+# ============================================================================
+# Usage:
+#   echo "yaml file:///workspaces/ros2_framework/config/rosdep/base_deps.yaml" \
+#     >> /etc/ros/rosdep/sources.list.d/20-custom.list
+#   rosdep update
+# ============================================================================
+
+isaac_ros_visual_slam:
+  ubuntu:
+    ros-humble-isaac-ros-visual-slam: "*"
+  debian:
+    ros-humble-isaac-ros-visual-slam: "*"
+
+isaac_ros_nvblox:
+  ubuntu:
+    ros-humble-isaac-ros-nvblox: "*"
+  debian:
+    ros-humble-isaac-ros-nvblox: "*"
+
+isaac_ros_nitros:
+  ubuntu:
+    ros-humble-isaac-ros-nitros: "*"
+  debian:
+    ros-humble-isaac-ros-nitros: "*"
+
+isaac_ros_common:
+  ubuntu:
+    ros-humble-isaac-ros-common: "*"
+  debian:
+    ros-humble-isaac-ros-common: "*"
+
+robot_msgs:
+  ubuntu:
+    ros-humble-robot-msgs: "*"
+  debian:
+    ros-humble-robot-msgs: "*"

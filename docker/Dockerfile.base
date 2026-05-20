@@ -1,0 +1,92 @@
+# ============================================================================
+# ROS2 Humble + Isaac ROS Base Image for Jetson Orin NX (aarch64)
+# ============================================================================
+# Build: docker build -f docker/Dockerfile.base -t ros2_framework:base .
+# ============================================================================
+
+FROM nvcr.io/nvidia/isaac/ros:aarch64-ros2_humble_77e6a678c2058abf96bedcb8f7dd4330 AS base
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV SHELL=/bin/bash
+
+# ---------------------------------------------------------------------------
+# System dependencies for perception + navigation research
+# ---------------------------------------------------------------------------
+RUN rm -f /etc/apt/sources.list.d/yarn.list && rm -rf /var/lib/apt/lists/* && apt-get update --allow-releaseinfo-change && apt-get install -y --no-install-recommends \
+    # Build tools
+    build-essential cmake git-lfs \
+    python3-pip python3-dev python3-vcstool \
+    # Networking & IPC
+    iproute2 net-tools iputils-ping dnsutils \
+    curl wget ca-certificates \
+    # Debug & profiling
+    gdb strace ltrace valgrind \
+    htop iotop nvtop procps \
+    # Compression
+    liblz4-dev libzstd-dev \
+    # Dev experience
+    bash-completion vim nano less \
+    # Required by Nav2
+    libceres-dev libgoogle-glog-dev libgflags-dev \
+    libatlas-base-dev libeigen3-dev \
+    # Required by Nvblox
+    libgoogle-glog-dev libgtest-dev \
+    nlohmann-json3-dev \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------------------
+# Python packages for ML/research workflow
+# ---------------------------------------------------------------------------
+RUN pip3 install --no-cache-dir \
+    numpy scipy matplotlib \
+    pyyaml lark-parser \
+    transformations \
+    opencv-python-headless \
+    jupyter jupyterlab \
+    && pip3 install --no-cache-dir --upgrade \
+    meson ninja
+
+# ---------------------------------------------------------------------------
+# ROS2 workspace scaffolding tool
+# ---------------------------------------------------------------------------
+RUN pip3 install --no-cache-dir \
+    colcon-common-extensions \
+    colcon-mixin \
+    rosdep rosinstall-generator vcstool
+
+# ---------------------------------------------------------------------------
+# Initialize rosdep
+# ---------------------------------------------------------------------------
+RUN rosdep init 2>/dev/null || true; rosdep update || echo "[WARNING] rosdep update failed — network may be restricted. Run 'rosdep update' inside container after startup."
+
+# ---------------------------------------------------------------------------
+# Create non-root user for X11 sharing
+# ---------------------------------------------------------------------------
+ARG USERNAME=jetson
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+RUN groupadd --force -g ${USER_GID} ${USERNAME} 2>/dev/null; \
+    if ! getent passwd ${USERNAME} >/dev/null 2>&1; then \
+        useradd -m -s /bin/bash -u ${USER_UID} -g ${USERNAME} ${USERNAME} 2>/dev/null || \
+        useradd -m -s /bin/bash -g ${USERNAME} ${USERNAME} 2>/dev/null || true; \
+    fi; \
+    echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+
+# ---------------------------------------------------------------------------
+# Workspace directory structure
+# ---------------------------------------------------------------------------
+RUN mkdir -p /workspaces/ros2_framework/src && \
+    chown -R ${USERNAME}:${USERNAME} /workspaces/ros2_framework
+
+# ---------------------------------------------------------------------------
+# Environment
+# ---------------------------------------------------------------------------
+ENV ISAAC_ROS_WS=/workspaces/ros2_framework
+ENV ROS_DOMAIN_ID=99
+ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ENV FASTRTPS_DEFAULT_PROFILES_FILE=/workspaces/ros2_framework/config/environment/fastdds.xml
+ENV RCUTILS_COLORIZED_OUTPUT=1
+
+WORKDIR /workspaces/ros2_framework
+CMD ["/bin/bash"]

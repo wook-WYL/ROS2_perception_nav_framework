@@ -1,0 +1,55 @@
+# ============================================================================
+# Isaac ROS Visual SLAM Parameters — Gemini 335L
+#
+# Key specs:
+#   - Resolution: 848×480 @ 30fps (IR stereo)
+#   - Baseline: ~95mm (right IR y=-0.09515m in TF)
+#   - Encoding: mono8 (already rectified by hardware — D matrix all zeros)
+#   - IMU: 200Hz accel + gyro (separate topics, combine externally)
+# ============================================================================
+/**:
+  ros__parameters:
+    # -- Input -----------------------------------------------------------------
+    rectified_images: true              # Gemini 335L HW-rectified (D=0 in camera_info)
+    enable_image_denoising: false       # Disable for GPU performance on Orin NX
+    enable_imu_fusion: false            # Start without IMU; enable after stereo validation
+    num_cameras: 2                      # Stereo pair
+
+    # -- Frames ----------------------------------------------------------------
+    base_frame: "camera_link"
+    camera_optical_frames:
+      - "camera_left_ir_optical_frame"
+      - "camera_right_ir_optical_frame"
+
+    # -- Image masks (crop margins, pixels) ------------------------------------
+    img_mask_bottom: 0
+    img_mask_left: 0
+    img_mask_right: 0
+    img_mask_top: 0
+
+    # -- Localization -----------------------------------------------------------
+    enable_localization_n_mapping: false    # VIO only, no loop closure
+    enable_ground_constraint_in_odometry: false
+    enable_ground_constraint_in_slam: false
+    path_max_size: 1024
+
+    # -- Visualization ---------------------------------------------------------
+    enable_slam_visualization: true
+    enable_landmarks_view: true
+    enable_observations_view: true
+    slam_verbosity: 0                    # 0 = minimal logging
+
+    # -- IMU (set when enable_imu_fusion: true) --------------------------------
+    gyro_noise_density: 0.000244
+    gyro_random_walk: 0.000019393
+    accel_noise_density: 0.001862
+    accel_random_walk: 0.003
+    calibration_frequency: 200.0
+    imu_frame: "camera_gyro_optical_frame"
+
+    # -- Sync ------------------------------------------------------------------
+    image_jitter_threshold_ms: 22.0      # Max stereo timestamp diff (ms)
+
+    # -- Performance -----------------------------------------------------------
+    enable_debug_mode: false
+    diagnostic_period: 1.0

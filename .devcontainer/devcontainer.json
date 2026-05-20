@@ -1,0 +1,63 @@
+{
+  "name": "ROS2 Humble + Isaac ROS Framework",
+  "dockerComposeFile": ["../docker/docker-compose.yml"],
+  "service": "robot-shell",
+  "workspaceFolder": "/workspaces/ros2_framework",
+  "runServices": ["robot-shell"],
+  "shutdownAction": "stopCompose",
+  "overrideCommand": true,
+  "remoteUser": "jetson",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-vscode.cpptools",
+        "ms-vscode.cmake-tools",
+        "twxs.cmake",
+        "ms-iot.vscode-ros",
+        "ms-azuretools.vscode-docker",
+        "yzhang.markdown-all-in-one",
+        "redhat.vscode-yaml",
+        "xaver.clang-format",
+        "github.copilot",
+        "github.copilot-chat"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/bin/python3",
+        "python.analysis.extraPaths": [
+          "/opt/ros/humble/lib/python3.10/dist-packages",
+          "/workspaces/isaac_ros-dev/install/lib/python3.10/dist-packages",
+          "/workspaces/ros2_framework/install/lib/python3.10/dist-packages"
+        ],
+        "cmake.sourceDirectory": "/workspaces/ros2_framework/src",
+        "cmake.buildDirectory": "/workspaces/ros2_framework/build",
+        "cmake.configureOnOpen": false,
+        "C_Cpp.default.includePath": [
+          "/opt/ros/humble/include/**",
+          "/workspaces/isaac_ros-dev/install/include/**",
+          "/workspaces/ros2_framework/install/include/**",
+          "/usr/include/opencv4",
+          "/usr/local/cuda/include"
+        ],
+        "ros.distro": "humble",
+        "files.watcherExclude": {
+          "**/build/**": true,
+          "**/install/**": true,
+          "**/log/**": true,
+          "**/.ccache/**": true
+        }
+      }
+    }
+  },
+  "containerEnv": {
+    "DISPLAY": "${localEnv:DISPLAY::0}",
+    "ROS_DOMAIN_ID": "99",
+    "RMW_IMPLEMENTATION": "rmw_fastrtps_cpp",
+    "FASTRTPS_DEFAULT_PROFILES_FILE": "/workspaces/ros2_framework/config/environment/fastdds.xml"
+  },
+  "mounts": [
+    "source=/tmp/.X11-unix,target=/tmp/.X11-unix,type=bind",
+    "source=${localEnv:XAUTHORITY:/home/jetson/.Xauthority},target=/home/jetson/.Xauthority,type=bind"
+  ]
+}

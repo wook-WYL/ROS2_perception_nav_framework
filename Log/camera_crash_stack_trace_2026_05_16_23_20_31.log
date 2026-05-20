@@ -1,0 +1,43 @@
+Received signal: 11
+Stack trace (most recent call last) in thread 326879:
+#19   Object "[0xffffffffffffffff]", at 0xffffffffffffffff, in 
+#18   Object "/lib/aarch64-linux-gnu/libc.so.6", at 0xffff92e39e9b, in 
+#17   Object "/lib/aarch64-linux-gnu/libc.so.6", at 0xffff92dd0397, in 
+#16   Object "/lib/aarch64-linux-gnu/libstdc++.so.6", at 0xffff930029cb, in 
+#15   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/libOrbbecSDK.so.2", at 0xffff8ddba047, in std::thread::_State_impl<std::thread::_Invoker<std::tuple<libobsensor::FrameQueue<libobsensor::Frame const>::start(std::function<void (std::shared_ptr<libobsensor::Frame const>)>)::{lambda()#1}> > >::_M_run()
+#14   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/libOrbbecSDK.so.2", at 0xffff8ddb770f, in 
+#13   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/libOrbbecSDK.so.2", at 0xffff8ddb6ecf, in 
+#12   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/libOrbbecSDK.so.2", at 0xffff8e10c2ab, in 
+#11   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/libOrbbecSDK.so.2", at 0xffff8e10e1ff, in 
+#10   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/libOrbbecSDK.so.2", at 0xffff8e103dcf, in 
+#9    Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/libOrbbecSDK.so.2", at 0xffff8e0feb7b, in 
+#8    Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/libOrbbecSDK.so.2", at 0xffff8dd3093b, in 
+#7    Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/liborbbec_camera.so", at 0xffff8ea852fb, in ob::Sensor::frameCallback(ob_frame_t*, void*)
+#6    Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/liborbbec_camera.so", at 0xffff8ea6a64f, in orbbec_camera::OBCameraNode::onNewIMUFrameCallback(std::shared_ptr<ob::Frame> const&, std::pair<OBStreamType, int> const&)
+#5    Object "/opt/ros/humble/lib/librclcpp.so", at 0xffff93349a47, in rclcpp::PublisherBase::get_subscription_count() const
+#4    Object "/opt/ros/humble/lib/librcl.so", at 0xffff92c3f967, in rcl_publisher_get_subscription_count
+#3    Object "/opt/ros/humble/lib/librcl.so", at 0xffff92c3f473, in rcl_publisher_is_valid
+#2    Object "/opt/ros/humble/lib/librcl.so", at 0xffff92c3ae44, in rcl_publisher_is_valid_except_context
+#1    Object "linux-vdso.so.1", at 0xffff934647bb, in 
+#0    Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/liborbbec_camera.so", at 0xffff8e9d14ff, in signalHandler(int)
+Received signal: 11
+Stack trace (most recent call last):
+#18   Object "[0xffffffffffffffff]", at 0xffffffffffffffff, in 
+#17   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/orbbec_camera/orbbec_camera_node", at 0xaaaae6a9406f, in 
+#16   Object "/lib/aarch64-linux-gnu/libc.so.6", at 0xffff92d774d7, in __libc_start_main
+#15   Object "/lib/aarch64-linux-gnu/libc.so.6", at 0xffff92d773ff, in 
+#14   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/orbbec_camera/orbbec_camera_node", at 0xaaaae6a93877, in 
+#13   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/liborbbec_camera.so", at 0xffff8e9c5c23, in orbbec_camera::OBCameraNodeDriver::~OBCameraNodeDriver()
+#12   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/liborbbec_camera.so", at 0xffff8ea4c37b, in orbbec_camera::OBCameraNode::~OBCameraNode()
+#11   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/liborbbec_camera.so", at 0xffff8e98754f, in std::_Sp_counted_base<(__gnu_cxx::_Lock_policy)2>::_M_release()
+#10   Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/liborbbec_camera.so", at 0xffff8ea7a1f3, in std::_Sp_counted_ptr_inplace<tf2_ros::StaticTransformBroadcaster, std::allocator<tf2_ros::StaticTransformBroadcaster>, (__gnu_cxx::_Lock_policy)2>::_M_dispose()
+#9    Object "/opt/ros/humble/lib/librclcpp.so", at 0xffff9334dd3f, in rclcpp::PublisherBase::~PublisherBase()
+#8    Object "/opt/ros/humble/lib/librclcpp.so", at 0xffff932c5a13, in 
+#7    Object "/opt/ros/humble/lib/librclcpp.so", at 0xffff9334d3c7, in 
+#6    Object "/opt/ros/humble/lib/librclcpp.so", at 0xffff9334d0df, in 
+#5    Object "/opt/ros/humble/lib/librcl.so", at 0xffff92c39eab, in 
+#4    Object "/opt/ros/humble/lib/librmw_fastrtps_shared_cpp.so", at 0xffff926fa7b3, in rmw_fastrtps_shared_cpp::__rmw_destroy_publisher(char const*, rmw_node_s const*, rmw_publisher_s*)
+#3    Object "/opt/ros/humble/lib/librmw_fastrtps_shared_cpp.so", at 0xffff926fa36b, in rmw_fastrtps_shared_cpp::destroy_publisher(char const*, CustomParticipantInfo*, rmw_publisher_s*)
+#2    Object "/opt/ros/humble/lib/libfastrtps.so.2.6", at 0xffff921b8e20, in eprosima::fastdds::dds::PublisherImpl::delete_datawriter(eprosima::fastdds::dds::DataWriter const*)
+#1    Object "linux-vdso.so.1", at 0xffff934647bb, in 
+#0    Object "/home/jetson/workspaces/ros2_perception_nav_framework/install/orbbec_camera/lib/liborbbec_camera.so", at 0xffff8e9d14ff, in signalHandler(int)

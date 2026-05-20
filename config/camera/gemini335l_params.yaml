@@ -1,0 +1,140 @@
+# ============================================================================
+# Orbbec Gemini 335L Stereo Depth Camera Configuration
+# Optimized for Isaac ROS Visual SLAM + Nvblox on Jetson Orin NX
+#
+# Gemini 335L specs:
+#   - RGB: 640x480 @ 30fps (max 1280x800 @ 30fps)
+#   - Depth: 640x400 @ 30fps (max 1280x800 @ 30fps)
+#   - Stereo baseline: ~55mm
+#   - Depth range: 0.35m - 4.5m
+#   - FoV: 77°H x 48°V (RGB), 78°H x 50°V (Depth)
+#   - Interface: USB 3.0
+#   - PID: 0x0804
+# ============================================================================
+/**:
+  ros__parameters:
+    # -- General ----------------------------------------------------------------
+    camera_name: "camera"
+    serial_number: ""
+    usb_port: ""
+    device_num: 1
+    connection_delay: 10
+    uvc_backend: "libuvc"
+    device_preset: "Default"
+    time_domain: "global"
+    enable_sync_host_time: true
+    enable_heartbeat: false
+    enable_ldp: true
+    log_level: "none"
+    retry_on_usb3_detection_failure: false
+
+    # -- Color stream -----------------------------------------------------------
+    enable_color: true
+    color_width: 0                    # 0 = use default (640x480)
+    color_height: 0
+    color_fps: 0                      # 0 = use default (30fps)
+    color_format: "ANY"               # ANY / RGB8 / YUYV
+    color_qos: "SENSOR_DATA"
+    color_camera_info_qos: "SENSOR_DATA"
+    enable_color_auto_exposure: true
+    color_exposure: -1
+    color_gain: -1
+    enable_color_auto_white_balance: true
+    color_white_balance: -1
+    enable_color_undistortion: false
+    color.image_raw.enable_pub_plugins:
+      - "image_transport/compressed"
+      - "image_transport/raw"
+      - "image_transport/theora"
+
+    # -- Depth stream -----------------------------------------------------------
+    enable_depth: true
+    depth_width: 0                    # 0 = use default (640x400)
+    depth_height: 0
+    depth_fps: 0                      # 0 = use default (30fps)
+    depth_format: "ANY"               # ANY / Y16
+    depth_qos: "SENSOR_DATA"
+    depth_camera_info_qos: "SENSOR_DATA"
+    depth_registration: true          # Align depth to color
+    align_mode: "HW"                  # HW = hardware, SW = software
+    enable_depth_scale: true
+    depth_precision: "1mm"
+    enable_laser: true
+    laser_energy_level: -1
+    depth.image_raw.enable_pub_plugins:
+      - "image_transport/compressedDepth"
+      - "image_transport/raw"
+
+    # -- Left IR (stereo reference) ---------------------------------------------
+    enable_left_ir: true
+    left_ir_width: 0                  # 0 = use default
+    left_ir_height: 0
+    left_ir_fps: 0
+    left_ir_format: "ANY"             # ANY / Y8
+    left_ir_qos: "SENSOR_DATA"
+    left_ir_camera_info_qos: "SENSOR_DATA"
+    enable_ir_auto_exposure: true
+    ir_exposure: -1
+    ir_gain: -1
+    left_ir.image_raw.enable_pub_plugins:
+      - "image_transport/compressed"
+      - "image_transport/raw"
+      - "image_transport/theora"
+
+    # -- Right IR (stereo pair) -------------------------------------------------
+    enable_right_ir: true
+    right_ir_width: 0
+    right_ir_height: 0
+    right_ir_fps: 0
+    right_ir_format: "ANY"
+    right_ir_qos: "SENSOR_DATA"
+    right_ir_camera_info_qos: "SENSOR_DATA"
+    right_ir.image_raw.enable_pub_plugins:
+      - "image_transport/compressed"
+      - "image_transport/raw"
+      - "image_transport/theora"
+
+    # -- IMU --------------------------------------------------------------------
+    enable_accel: true
+    accel_rate: "200hz"
+    accel_range: "4g"
+    enable_gyro: true
+    gyro_rate: "200hz"
+    gyro_range: "1000dps"
+    enable_sync_output_accel_gyro: false
+    linear_accel_cov: 0.01
+    angular_vel_cov: 0.01
+
+    # -- Point cloud ------------------------------------------------------------
+    enable_point_cloud: true
+    enable_colored_point_cloud: true
+    point_cloud_qos: "SENSOR_DATA"
+    cloud_frame_id: "camera_depth_optical_frame"
+    ordered_pc: false
+
+    # -- TF ---------------------------------------------------------------------
+    publish_tf: true
+    tf_publish_rate: 30.0
+
+    # -- Depth filters ----------------------------------------------------------
+    enable_noise_removal_filter: true
+    noise_removal_filter_min_diff: 256
+    noise_removal_filter_max_size: 80
+    enable_decimation_filter: false
+    enable_threshold_filter: false
+    enable_spatial_filter: false
+    enable_temporal_filter: false
+    enable_hole_filling_filter: false
+    enable_hdr_merge: false
+
+    # -- Sync -------------------------------------------------------------------
+    enable_frame_sync: true
+    sync_mode: "standalone"
+
+    # -- Diagnostics -------------------------------------------------------------
+    diagnostic_period: 5.0
+
+    # -- Advanced ----------------------------------------------------------------
+    enable_publish_extrinsic: false
+    enable_d2c_viewer: false
+    disparity_to_depth_mode: "HW"

@@ -1,0 +1,151 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+  - Class: rviz_common/Time
+    Name: Time
+
+Visualization Manager:
+  Displays:
+    # -- TF (all frames) ------------------------------------------------------
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Frame Timeout: 15
+      All Enabled: false
+      Frames:
+        base_link: true
+        camera_link: true
+        camera_depth_frame: true
+        camera_color_frame: true
+        imu_link: true
+        odom: true
+        map: true
+      Marker Scale: 0.5
+
+    # -- Robot Model ----------------------------------------------------------
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Description Topic: /robot_description
+      Visual Enabled: true
+
+    # -- Map (Occupancy Grid) -------------------------------------------------
+    - Class: rviz_default_plugins/Map
+      Name: Map
+      Enabled: true
+      Topic: /map
+      Color Scheme: map
+      Alpha: 0.7
+
+    # -- Nvblox Mesh (3D Reconstruction) --------------------------------------
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Nvblox Mesh
+      Enabled: true
+      Topic: /nvblox_node/mesh
+
+    # -- Nvblox ESDF Slice (2D) ------------------------------------------------
+    - Class: rviz_default_plugins/Map
+      Name: ESDF Slice
+      Enabled: true
+      Topic: /nvblox_node/combined_esdf_slice
+      Color Scheme: costmap
+      Alpha: 0.5
+
+    # -- Global Costmap -------------------------------------------------------
+    - Class: rviz_default_plugins/Map
+      Name: Global Costmap
+      Enabled: true
+      Topic: /global_costmap/costmap_raw
+      Color Scheme: costmap
+      Alpha: 0.7
+
+    # -- Local Costmap --------------------------------------------------------
+    - Class: rviz_default_plugins/Map
+      Name: Local Costmap
+      Enabled: true
+      Topic: /local_costmap/costmap_raw
+      Color Scheme: costmap
+      Alpha: 0.7
+
+    # -- Nav2 Plan (Global Path) -----------------------------------------------
+    - Class: rviz_default_plugins/Path
+      Name: Global Plan
+      Enabled: true
+      Topic: /plan
+      Color: [0, 255, 0]
+      Line Style: Dashed
+
+    # -- Nav2 Local Plan (MPPI Trajectories) ------------------------------------
+    - Class: rviz_default_plugins/Path
+      Name: Local Plan
+      Enabled: true
+      Topic: /local_plan
+      Color: [255, 255, 0]
+      Line Style: Lines
+
+    # -- PointCloud (camera depth) --------------------------------------------
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Depth Cloud
+      Enabled: true
+      Topic: /camera/depth/color/points
+      Color Transformer: RGB8
+      Decay Time: 0
+
+    # -- Visual SLAM Landmarks (if enabled) -----------------------------------
+    - Class: rviz_default_plugins/PointCloud2
+      Name: SLAM Landmarks
+      Enabled: false
+      Topic: /visual_slam/landmarks
+      Color Transformer: FlatColor
+      Color: [255, 0, 0]
+
+    # -- Visual SLAM Path -----------------------------------------------------
+    - Class: rviz_default_plugins/Path
+      Name: SLAM Path
+      Enabled: true
+      Topic: /visual_slam/tracking/odometry
+      Color: [0, 200, 255]
+      Line Style: Lines
+
+    # -- Robot Footprint ------------------------------------------------------
+    - Class: rviz_default_plugins/Polygon
+      Name: Robot Footprint
+      Enabled: true
+      Topic: /local_costmap/published_footprint
+      Color: [255, 128, 0]
+      Alpha: 0.5
+
+  # -- View Settings ----------------------------------------------------------
+  Global Options:
+    Fixed Frame: map
+    Frame Rate: 30
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Distance: 8.0
+      Focal Point: [0, 0, 0.5]
+      Pitch: 0.5
+      Yaw: 3.0
+    Saved:
+      - Class: rviz_default_plugins/Orbit
+        Name: Top Down
+        Distance: 10.0
+        Focal Point: [0, 0, 0]
+        Pitch: 1.57
+        Yaw: 0.0
+      - Class: rviz_default_plugins/Orbit
+        Name: Front View
+        Distance: 5.0
+        Focal Point: [1, 0, 0.5]
+        Pitch: 0.2
+        Yaw: 3.14
+
+  # -- Toolbar Shortcuts ------------------------------------------------------
+  Tools:
+    Current: Move Camera
+  Window Geometry:
+    Height: 1080
+    Width: 1920

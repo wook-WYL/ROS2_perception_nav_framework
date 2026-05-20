@@ -1,0 +1,68 @@
+# ============================================================================
+# Camera Topic Remap Rules
+#
+# This file documents the standard topic mapping for all cameras in the
+# research robot framework. It serves as a reference for Isaac ROS
+# compatibility and multi-camera expansion.
+#
+# Default Orbbec driver topics (under /{camera_name}/ namespace):
+# ============================================================================
+
+# -- Gemini 335L default topics (camera_name: "camera") -----------------------
+remap_rules:
+
+  # RGB
+  color_image_raw:          "/camera/color/image_raw"
+  color_camera_info:        "/camera/color/camera_info"
+
+  # Depth
+  depth_image_raw:          "/camera/depth/image_raw"
+  depth_camera_info:        "/camera/depth/camera_info"
+
+  # Stereo IR
+  left_ir_image_raw:        "/camera/left_ir/image_raw"
+  left_ir_camera_info:      "/camera/left_ir/camera_info"
+  right_ir_image_raw:       "/camera/right_ir/image_raw"
+  right_ir_camera_info:     "/camera/right_ir/camera_info"
+
+  # Point cloud
+  depth_points:             "/camera/depth/points"
+  depth_registered_points:  "/camera/depth_registered/points"
+
+  # IMU
+  accel_sample:             "/camera/accel/sample"
+  gyro_sample:              "/camera/gyro/sample"
+
+  # Metadata (Gemini 335 series)
+  color_metadata:           "/camera/color/metadata"
+  depth_metadata:           "/camera/depth/metadata"
+  left_ir_metadata:         "/camera/left_ir/metadata"
+  right_ir_metadata:        "/camera/right_ir/metadata"
+
+  # Device status
+  device_status:            "/camera/device_status"
+
+
+# -- Isaac ROS expected topics (reference) -------------------------------------
+# Visual SLAM expects:
+#   stereo/left/image_raw        -> /camera/left_ir/image_raw
+#   stereo/left/camera_info      -> /camera/left_ir/camera_info
+#   stereo/right/image_raw       -> /camera/right_ir/image_raw
+#   stereo/right/camera_info     -> /camera/right_ir/camera_info
+#   imu                           -> /camera/gyro_accel/sample (or /camera/gyro/sample)
+#
+# Nvblox expects:
+#   depth image                   -> /camera/depth/image_raw
+#   depth camera_info             -> /camera/depth/camera_info
+#   color image (optional)        -> /camera/color/image_raw
+#   color camera_info (optional)  -> /camera/color/camera_info
+#
+# image_proc expects:
+#   image_raw + camera_info pair
+
+
+# -- Multi-camera expansion rules ----------------------------------------------
+# When adding additional cameras, use unique camera_name values:
+#   camera_name: "camera_front"  -> /camera_front/color/image_raw
+#   camera_name: "camera_rear"   -> /camera_rear/color/image_raw
+#   camera_name: "gripper_cam"   -> /gripper_cam/color/image_raw

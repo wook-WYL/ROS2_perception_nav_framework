@@ -1,0 +1,193 @@
+# ============================================================================
+# Multi-Service Docker Compose for ROS2 Research Framework
+# ============================================================================
+# Usage:
+#   docker compose -f docker/docker-compose.yml up -d
+#   docker compose -f docker/docker-compose.yml exec robot-shell bash
+# ============================================================================
+
+version: "3.9"
+
+# ---------------------------------------------------------------------------
+# Reusable anchors
+# ---------------------------------------------------------------------------
+x-ros-base: &ros-base
+  image: ros2_framework:dev
+  network_mode: host
+  privileged: true
+  ipc: host
+  pid: host
+  environment:
+    - DISPLAY=${DISPLAY:-:0}
+    - NVIDIA_VISIBLE_DEVICES=all
+    - NVIDIA_DRIVER_CAPABILITIES=all
+    - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-99}
+    - RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+    - FASTRTPS_DEFAULT_PROFILES_FILE=/workspaces/ros2_framework/config/environment/fastdds.xml
+    - RCUTILS_COLORIZED_OUTPUT=1
+    - QT_X11_NO_MITSHM=1
+  volumes:
+    # Workspace source (bind-mount for live editing)
+    - type: bind
+      source: ${WORKSPACE_ROOT:-../}
+      target: /workspaces/ros2_framework
+    # Isaac ROS prebuilt (read-only)
+    - type: bind
+      source: ${ISAAC_ROS_WORKSPACE:-/home/jetson/workspaces/isaac_ros-dev}
+      target: /workspaces/isaac_ros-dev
+      read_only: true
+    # X11 passthrough
+    - type: bind
+      source: /tmp/.X11-unix
+      target: /tmp/.X11-unix
+    - type: bind
+      source: ${XAUTHORITY:-~/.Xauthority}
+      target: /home/jetson/.Xauthority
+    # Time sync
+    - type: bind
+      source: /etc/localtime
+      target: /etc/localtime
+      read_only: true
+    # Device access
+    - type: bind
+      source: /dev
+      target: /dev
+    # ccache persistence
+    - type: volume
+      source: ccache
+      target: /workspaces/ros2_framework/.ccache
+    # Bash history persistence
+    - type: volume
+      source: bash_history
+      target: /home/jetson/.bash_history
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu, compute, utility]
+
+# ---------------------------------------------------------------------------
+# Services
+# ---------------------------------------------------------------------------
+services:
+
+  # -- Development Shell (default entry) ------------------------------------
+  robot-shell:
+    <<: *ros-base
+    container_name: ros2_framework_shell
+    stdin_open: true
+    tty: true
+    profiles:
+      - dev
+      - all
+    entrypoint: ["/entrypoint.sh"]
+    command: ["/bin/bash"]
+
+  # -- Visual SLAM -----------------------------------------------------------
+  visual-slam:
+    <<: *ros-base
+    container_name: ros2_visual_slam
+    profiles:
+      - slam
+      - perception
+      - all
+    entrypoint: ["/entrypoint.sh"]
+    command: >
+      bash -c "
+      ros2 launch perception visual_slam_bringup.launch.py
+      "
+
+  # -- Nvblox 3D Reconstruction ----------------------------------------------
+  nvblox:
+    <<: *ros-base
+    container_name: ros2_nvblox
+    profiles:
+      - mapping
+      - perception
+      - all
+    entrypoint: ["/entrypoint.sh"]
+    command: >
+      bash -c "
+      ros2 launch perception nvblox_bringup.launch.py
+      "
+
+  # -- Nav2 Navigation Stack -------------------------------------------------
+  nav2:
+    <<: *ros-base
+    container_name: ros2_nav2
+    profiles:
+      - navigation
+      - all
+    entrypoint: ["/entrypoint.sh"]
+    command: >
+      bash -c "
+      ros2 launch navigation nav_bringup.launch.py
+      "
+
+  # -- Sensor Drivers --------------------------------------------------------
+  sensors:
+    <<: *ros-base
+    container_name: ros2_sensors
+    profiles:
+      - drivers
+      - perception
+      - all
+    entrypoint: ["/entrypoint.sh"]
+    command: >
+      bash -c "
+      ros2 launch drivers sensors_bringup.launch.py
+      "
+
+  # -- RViz2 Visualization ---------------------------------------------------
+  rviz:
+    <<: *ros-base
+    container_name: ros2_rviz
+    profiles:
+      - debug
+      - all
+    entrypoint: ["/entrypoint.sh"]
+    command: >
+      bash -c "
+      rviz2 -d /workspaces/ros2_framework/config/rviz/default.rviz
+      "
+
+  # -- ROS2 bag recorder -----------------------------------------------------
+  recorder:
+    <<: *ros-base
+    container_name: ros2_recorder
+    profiles:
+      - data
+      - all
+    entrypoint: ["/entrypoint.sh"]
+    command: >
+      bash -c "
+      ros2 bag record -a -o /workspaces/ros2_framework/data/bags/$(date +%Y%m%d_%H%M%S)
+      "
+
+  # -- Jupyter Lab for research notebooks ------------------------------------
+  jupyter:
+    <<: *ros-base
+    container_name: ros2_jupyter
+    profiles:
+      - dev
+      - research
+    ports:
+      - "8888:8888"
+    entrypoint: ["/entrypoint.sh"]
+    command: >
+      bash -c "
+      jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root \
+        --NotebookApp.token='' --NotebookApp.password='' \
+        --notebook-dir=/workspaces/ros2_framework/notebooks
+      "
+
+# ---------------------------------------------------------------------------
+# Named Volumes
+# ---------------------------------------------------------------------------
+volumes:
+  ccache:
+    name: ros2_framework_ccache
+  bash_history:
+    name: ros2_framework_bash_history

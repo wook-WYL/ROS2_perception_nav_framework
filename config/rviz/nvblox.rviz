@@ -1,0 +1,301 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+  - Class: rviz_common/Time
+    Name: Time
+
+Visualization Manager:
+  Class: ""
+  Displays:
+    # -- Grid (ground reference) ----------------------------------------------
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 1.0
+      Color: 160; 160; 164
+      Plane: XY
+      Plane Cell Count: 40
+      Reference Frame: map
+      Alpha: 0.3
+
+    # -- TF Frames ------------------------------------------------------------
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Frame Timeout: 15
+      All Enabled: false
+      Frames:
+        map: true
+        odom: true
+        base_link: true
+        camera_link: true
+        camera_depth_optical_frame: true
+        camera_left_ir_optical_frame: true
+        camera_right_ir_optical_frame: true
+        camera_color_optical_frame: true
+      Marker Scale: 0.3
+
+    # ==========================================================================
+    # Nvblox Group
+    # ==========================================================================
+    - Class: rviz_common/Group
+      Name: Nvblox
+      Enabled: true
+      Displays:
+        # -- TSDF Voxel Layer -------------------------------------------------
+        - Class: nvblox_rviz_plugin/NvbloxVoxelBlockLayer
+          Name: TSDF Layer
+          Enabled: true
+          Topic:
+            Value: /nvblox_node/color_layer
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+          Cut Ceiling: false
+          Ceiling Height: 1.5
+
+        # -- ESDF Slice (PointCloud) ------------------------------------------
+        - Class: rviz_default_plugins/PointCloud2
+          Name: ESDF Slice
+          Enabled: true
+          Topic:
+            Value: /nvblox_node/static_esdf_pointcloud
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+          Color Transformer: Intensity
+          Color: 255; 255; 255
+          Style: Flat Squares
+          Size (m): 0.03
+          Size (Pixels): 3
+          Use rainbow: true
+          Decay Time: 0
+
+        # -- Mesh (3D surface) ------------------------------------------------
+        - Class: nvblox_rviz_plugin/NvbloxMesh
+          Name: Mesh
+          Enabled: false
+          Topic:
+            Value: /nvblox_node/mesh
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+          Cut Ceiling: false
+          Ceiling Height: 1.5
+
+        # -- ESDF Slice Bounds ------------------------------------------------
+        - Class: rviz_default_plugins/Marker
+          Name: ESDF Slice Bounds
+          Enabled: false
+          Topic:
+            Value: /nvblox_node/esdf_slice_bounds
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+
+        # -- Workspace Bounds -------------------------------------------------
+        - Class: rviz_default_plugins/Marker
+          Name: Workspace Bounds
+          Enabled: true
+          Topic:
+            Value: /nvblox_node/workspace_bounds
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+
+        # -- Occupancy Map Slice (Nav2 input) ---------------------------------
+        - Class: rviz_default_plugins/Map
+          Name: Occupancy Slice
+          Enabled: true
+          Topic:
+            Value: /nvblox_node/map_slice
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+          Color Scheme: costmap
+          Alpha: 0.5
+
+        # -- Back-projected Depth Cloud ---------------------------------------
+        - Class: rviz_default_plugins/PointCloud2
+          Name: Back Projected Depth
+          Enabled: false
+          Topic:
+            Value: /nvblox_node/back_projected_depth
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+          Color Transformer: RGB8
+          Style: Points
+          Size (m): 0.02
+          Decay Time: 0
+
+    # ==========================================================================
+    # Visual SLAM Group
+    # ==========================================================================
+    - Class: rviz_common/Group
+      Name: Visual SLAM
+      Enabled: true
+      Displays:
+        # -- SLAM Odometry Path -----------------------------------------------
+        - Class: rviz_default_plugins/Path
+          Name: SLAM Path
+          Enabled: true
+          Topic:
+            Value: /visual_slam/tracking/odometry
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+          Color: [0, 200, 255]
+          Line Style: Lines
+          Line Width: 0.05
+
+        # -- SLAM Landmarks ---------------------------------------------------
+        - Class: rviz_default_plugins/PointCloud2
+          Name: SLAM Landmarks
+          Enabled: false
+          Topic:
+            Value: /visual_slam/vis/landmarks
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+          Color Transformer: FlatColor
+          Color: [255, 0, 0]
+          Style: Flat Squares
+          Size (m): 0.03
+
+        # -- SLAM Observations ------------------------------------------------
+        - Class: rviz_default_plugins/PointCloud2
+          Name: SLAM Observations
+          Enabled: false
+          Topic:
+            Value: /visual_slam/vis/observations_cloud
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+          Color Transformer: FlatColor
+          Color: [255, 0, 255]
+          Style: Flat Squares
+          Size (m): 0.05
+
+    # ==========================================================================
+    # Sensors Group
+    # ==========================================================================
+    - Class: rviz_common/Group
+      Name: Sensors
+      Enabled: true
+      Displays:
+        # -- Depth Image ------------------------------------------------------
+        - Class: rviz_default_plugins/Image
+          Name: Depth Image
+          Enabled: false
+          Topic:
+            Value: /camera/depth/image_raw
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Best Effort
+          Normalize Range: true
+          Min Value: 0
+          Max Value: 1
+
+        # -- Color Image ------------------------------------------------------
+        - Class: rviz_default_plugins/Image
+          Name: Color Image
+          Enabled: false
+          Topic:
+            Value: /camera/color/image_raw
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Best Effort
+          Normalize Range: true
+
+        # -- Depth PointCloud -------------------------------------------------
+        - Class: rviz_default_plugins/PointCloud2
+          Name: Depth PointCloud
+          Enabled: true
+          Topic:
+            Value: /camera/depth/points
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+          Color Transformer: RGB8
+          Style: Flat Squares
+          Size (m): 0.02
+          Decay Time: 0
+
+    # -- Camera Axes (mount position) -----------------------------------------
+    - Class: rviz_default_plugins/Axes
+      Name: Camera Link
+      Enabled: true
+      Reference Frame: camera_link
+      Length: 0.3
+      Radius: 0.03
+
+    # -- Robot Axes (base position) -------------------------------------------
+    - Class: rviz_default_plugins/Axes
+      Name: Base Link
+      Enabled: true
+      Reference Frame: base_link
+      Length: 0.5
+      Radius: 0.05
+
+  # -- Global Options ----------------------------------------------------------
+  Global Options:
+    Fixed Frame: map
+    Frame Rate: 30
+    Background Color: 48; 48; 48
+
+  # -- Views ------------------------------------------------------------------
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Distance: 8.0
+      Focal Point: [0, 0, 0.5]
+      Pitch: 0.5
+      Yaw: 3.0
+      Target Frame: base_link
+    Saved:
+      - Class: rviz_default_plugins/Orbit
+        Name: Top Down
+        Distance: 10.0
+        Focal Point: [0, 0, 0]
+        Pitch: 1.57
+        Yaw: 0.0
+      - Class: rviz_default_plugins/Orbit
+        Name: Front View
+        Distance: 5.0
+        Focal Point: [1, 0, 0.5]
+        Pitch: 0.2
+        Yaw: 3.14
+      - Class: rviz_default_plugins/Orbit
+        Name: Follow Robot
+        Distance: 6.0
+        Focal Point: [0, 0, 0.3]
+        Pitch: 0.8
+        Yaw: 0.0
+        Target Frame: base_link
+
+  # -- Tools ------------------------------------------------------------------
+  Tools:
+    Current: Move Camera
+
+  Window Geometry:
+    Height: 1080
+    Width: 1920
+    X: 0
+    Y: 0

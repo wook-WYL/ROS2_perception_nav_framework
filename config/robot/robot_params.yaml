@@ -1,0 +1,76 @@
+# ============================================================================
+# Robot Hardware Configuration
+# Single source of truth for frame IDs, dimensions, kinematics
+# ============================================================================
+robot:
+  id: "robot_0"
+  name: "ResearchRobot"
+  type: "differential"
+
+  # -- Frames (REP-105 compliant) --------------------------------------------
+  frames:
+    world: "map"
+    odom: "odom"
+    base_link: "base_link"
+    base_footprint: "base_footprint"
+
+  # -- Dimensions (meters) ---------------------------------------------------
+  dimensions:
+    length: 0.6
+    width: 0.45
+    height: 0.55
+    wheel_radius: 0.075
+    wheel_separation: 0.35
+    wheel_base: 0.35
+
+  # -- Kinematic limits ------------------------------------------------------
+  kinematics:
+    max_linear_velocity: 0.5              # m/s
+    max_angular_velocity: 1.0             # rad/s
+    max_linear_acceleration: 0.5          # m/s²
+    max_angular_acceleration: 1.0         # rad/s²
+
+  # -- Sensor mounting positions (relative to base_link) ---------------------
+  sensors:
+    # Primary: Orbbec Gemini 335L stereo depth camera
+    - id: "gemini335l_front"
+      type: "rgbd_stereo"
+      model: "Gemini 335L"
+      vendor: "Orbbec"
+      pid: 0x0804
+      interface: "usb3"
+      pose: { x: 0.15, y: 0.0, z: 0.35, roll: 0.0, pitch: 0.0, yaw: 0.0 }
+      child_frame: "camera_link"
+      stereo_baseline_m: 0.095
+      depth_range_m: { min: 0.35, max: 4.5 }
+      enabled: true
+
+    # Secondary / fallback: RealSense D435/D455
+    - id: "realsense_front"
+      type: "rgbd_stereo"
+      model: "D455"
+      vendor: "Intel"
+      interface: "usb3"
+      pose: { x: 0.1, y: 0.0, z: 0.35, roll: 0.0, pitch: 0.0, yaw: 0.0 }
+      child_frame: "camera_link_rs"
+      stereo_baseline_m: 0.095
+      depth_range_m: { min: 0.4, max: 6.0 }
+      enabled: false
+
+    # IMU (built into Gemini 335L)
+    - id: "imu"
+      type: "imu_6dof"
+      vendor: "Orbbec (built-in)"
+      pose: { x: 0.0, y: 0.0, z: 0.1, roll: 0.0, pitch: 0.0, yaw: 0.0 }
+      child_frame: "imu_link"
+
+    # Future sensors:
+    # - id: "lidar_top"
+    #   type: "lidar_3d"
+    #   pose: { x: 0.0, y: 0.0, z: 0.8, roll: 0.0, pitch: 0.0, yaw: 0.0 }
+    #   child_frame: "lidar_link"
+    #
+    # - id: "camera_rear"
+    #   type: "rgbd_stereo"
+    #   pose: { x: -0.3, y: 0.0, z: 0.35, roll: 0.0, pitch: 0.0, yaw: 3.1416 }
+    #   child_frame: "camera_rear_link"
