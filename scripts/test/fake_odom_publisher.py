@@ -11,6 +11,7 @@ Phase 1: Robot is stationary at origin (all velocities zero).
 Phase 2: Simple velocity commands can be injected for motion simulation.
 """
 
+import signal
 import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import TransformStamped
@@ -38,7 +39,6 @@ class FakeOdomPublisher(Node):
         odom.pose.pose.position.y = 0.0
         odom.pose.pose.position.z = 0.0
         odom.pose.pose.orientation.w = 1.0
-        # All velocities zero for Phase 1 (stationary robot)
         odom.twist.twist.linear.x = 0.0
         odom.twist.twist.angular.z = 0.0
         self.odom_pub.publish(odom)
@@ -58,13 +58,22 @@ class FakeOdomPublisher(Node):
 def main():
     rclpy.init()
     node = FakeOdomPublisher()
+
+    def _shutdown(signum, frame):
+        node.destroy_node()
+        try:
+            rclpy.shutdown()
+        except Exception:
+            pass
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGINT, _shutdown)
+    signal.signal(signal.SIGTERM, _shutdown)
+
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, SystemExit):
         pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
 
 
 if __name__ == "__main__":

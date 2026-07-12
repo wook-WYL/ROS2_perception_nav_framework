@@ -11,6 +11,7 @@ TF tree:  map → odom (identity, static)
 The odom→base_link transform is handled by fake_odom_publisher.py.
 """
 
+import signal
 import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import TransformStamped
@@ -39,13 +40,23 @@ class StaticTfBroadcaster(Node):
 def main():
     rclpy.init()
     node = StaticTfBroadcaster()
+
+    # Graceful shutdown via SIGINT/SIGTERM (handles rclpy context race)
+    def _shutdown(signum, frame):
+        node.destroy_node()
+        try:
+            rclpy.shutdown()
+        except Exception:
+            pass
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGINT, _shutdown)
+    signal.signal(signal.SIGTERM, _shutdown)
+
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, SystemExit):
         pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
 
 
 if __name__ == "__main__":
