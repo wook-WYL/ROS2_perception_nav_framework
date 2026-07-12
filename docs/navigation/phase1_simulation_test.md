@@ -151,6 +151,37 @@ t.transform.rotation.w = 1.0  # identity
 
 - Docker 容器已启动（`ros2-framework`）
 - 工作空间已编译（`make build`）
+- **重要**：在宿主机运行 RViz 前，先配置 DDS 跨容器通信（见下方 ⚠️）
+
+### 4.1.1 ⚠️ 宿主机 DDS 配置（必须先执行）
+
+FastDDS 默认使用共享内存（SHM）传输同一机器上的进程间数据。Docker 容器虽使用 `--net=host --ipc=host`，但 FastDDS 的 SHM 数据段在容器与宿主机之间不兼容，导致 **topic 列表可见但收不到数据**。
+
+**每次在宿主机使用 RViz 前，先 source 以下脚本：**
+
+```bash
+# 在宿主机（非容器内）执行
+source /home/jetson/workspaces/ros2_perception_nav_framework/scripts/test/setup_host_dds.sh
+```
+
+此脚本会：
+1. 设置 `FASTRTPS_DEFAULT_PROFILES_FILE` 指向禁用 SHM 的 FastDDS 配置
+2. 设置 `ROS_DOMAIN_ID=99`
+3. 重启 `ros2 daemon` 以加载新传输配置
+
+**验证配置是否生效：**
+
+```bash
+# 确认环境变量
+echo $FASTRTPS_DEFAULT_PROFILES_FILE
+# 应输出: /home/jetson/workspaces/ros2_perception_nav_framework/config/dds/fastdds.xml
+
+# 确认能收到容器内数据
+ros2 topic echo /tf --once
+# 应输出 transform 数据(非超时)
+```
+
+容器端已在 [entrypoint.sh](../../docker/configs/entrypoint.sh) 中自动配置，无需手动操作。
 
 ### 4.2 一键启动（推荐）
 
@@ -213,7 +244,13 @@ ros2 launch /workspaces/ros2_framework/launch/navigation/nav2_bringup.launch.py 
 
 ### 5.1 启动 RViz
 
+**必须先配置 DDS（见 4.1.1 节），否则 RViz 收不到任何数据！**
+
 ```bash
+# 1. 配置 DDS（每次新终端都要执行）
+source /home/jetson/workspaces/ros2_perception_nav_framework/scripts/test/setup_host_dds.sh
+
+# 2. 启动 RViz
 rviz2
 ```
 
@@ -256,7 +293,33 @@ ros2 run tf2_tools view_frames
 
 ## 6. 已知问题与修复
 
-### 6.1 bt_navigator.xml BackUp 端口名错误
+### 6.1 Docker 跨容器 DDS 通信（已修复）
+
+**问题：** 宿主机 `ros2 topic list` 能看到容器内的话题，但 `ros2 topic echo` 和 RViz 收不到任何数据。
+
+**根因：** FastDDS 默认优先使用 Shared Memory Transport (SHM) 进行同主机进程间通信。Docker 容器即使使用 `--net=host --ipc=host`，FastDDS 的 SHM 数据段在容器与宿主机之间不兼容。Discovery（SPDP）走 multicast UDP 不受影响，因此 topic 列表可见；但实际数据传输走 SHM 失败。
+
+**修复方案：**
+
+1. **容器端**（[entrypoint.sh](../../docker/configs/entrypoint.sh) 自动配置）：设置 `FASTRTPS_DEFAULT_PROFILES_FILE` 指向禁用 SHM 的 XML 配置
+2. **宿主机端**（手动配置）：运行 `source scripts/test/setup_host_dds.sh`
+3. **FastDDS 配置文件**：[config/dds/fastdds.xml](../../config/dds/fastdds.xml) — 禁用内置传输，强制 UDPv4
+
+**技术细节：**
+
+```xml
+<!-- config/dds/fastdds.xml 关键配置 -->
+<participant profile_name="default_udp_only" is_default_profile="true">
+  <rtps>
+    <useBuiltinTransports>false</useBuiltinTransports>  <!-- 禁用 SHM + UDPv6 -->
+    <userTransports>
+      <transport_id>UDPOnly</transport_id>               <!-- 仅 UDPv4 -->
+    </userTransports>
+  </rtps>
+</participant>
+```
+
+### 6.2 bt_navigator.xml BackUp 端口名错误（已修复）
 
 **问题：** bt_navigator 加载 BT XML 时报错：
 ```

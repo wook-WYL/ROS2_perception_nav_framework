@@ -35,6 +35,17 @@ fi
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-99}
 export RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
 
+# --- FastDDS cross-container communication fix ------------------------------
+# FastDDS Shared Memory Transport breaks data delivery between Docker
+# container and host, even with --net=host + --ipc=host. This forces UDP-only
+# transport, which correctly routes data through the kernel network stack.
+: ${FASTRTPS_DEFAULT_PROFILES_FILE:="/workspaces/ros2_framework/config/dds/fastdds.xml"}
+if [ -f "${FASTRTPS_DEFAULT_PROFILES_FILE}" ]; then
+    export FASTRTPS_DEFAULT_PROFILES_FILE
+else
+    unset FASTRTPS_DEFAULT_PROFILES_FILE
+fi
+
 # --- GPU env check ----------------------------------------------------------
 if command -v nvidia-smi &> /dev/null; then
     echo "[entrypoint] GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null || echo 'detected')"

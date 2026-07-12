@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  fastdds.xml — FastDDS transport configuration for cross-container ROS2 communication.
+
+  Problem: FastDDS uses Shared Memory Transport (SHM) by default for
+  same-host communication. Even with --net=host and --ipc=host, SHM data
+  segments may not synchronize between Docker container and host.
+
+  Solution: Disable built-in transports and use UDPv4 only.
+  This forces all data delivery through the kernel network stack,
+  which correctly routes between container and host.
+
+  Usage:
+    export FASTRTPS_DEFAULT_PROFILES_FILE=/path/to/fastdds.xml
+    # Then restart ROS2 nodes
+-->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>UDPOnly</transport_id>
+      <type>UDPv4</type>
+    </transport_descriptor>
+  </transport_descriptors>
+
+  <participant profile_name="default_udp_only" is_default_profile="true">
+    <rtps>
+      <useBuiltinTransports>false</useBuiltinTransports>
+      <userTransports>
+        <transport_id>UDPOnly</transport_id>
+      </userTransports>
+    </rtps>
+  </participant>
+</profiles>
