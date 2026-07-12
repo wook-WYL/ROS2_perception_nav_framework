@@ -1,262 +1,272 @@
+---
+status: current
+last_verified: 2026-07-11
+verified_against: launch/system/system_bringup.launch.py + docker/docker-compose.yml + scripts/build_all.sh
+---
+
 # Build & Run Guide
 
-> 编译、启动、测试、录制、部署的完整操作手册
+> 编译、启动、测试、录制的完整操作手册
 
 ---
 
-## 1. Quick Reference Card
+## 核心设计
+
+**所有包在 Docker 容器内统一编译，宿主机（HOST）直接使用编译产物。**
+
+```
+Docker 容器                        HOST
+┌──────────────────────┐          ┌──────────────────────┐
+│ colcon build (全部包) │          │ 无需编译              │
+│   ↓                   │          │                      │
+│ install/              │──bind──→│ source install/       │
+│   ├── visual_slam     │  mount   │   setup.bash          │
+│   ├── nvblox_mapping  │          │   ↓                   │
+│   ├── nav2_bringup    │          │ ros2 launch camera_   │
+│   ├── camera_driver   │          │   driver camera.      │
+│   ├── orbbec_camera   │          │   launch.py           │
+│   └── ...             │          └──────────────────────┘
+└──────────────────────┘
+```
+
+**为什么可行**：colcon `--symlink-install` 使用相对路径 symlink，编译产物在容器内外通用。
+
+---
+
+## 1. 快速参考卡片
 
 ```bash
-# ── First-time setup ──
-bash scripts/setup_workspace.sh    # One-time host setup
-source ~/.bashrc                    # Load aliases
+# ════════════════════════════════════════════════════
+# 编译（仅一次）
+# ════════════════════════════════════════════════════
+make build-clean                     # 容器内编译全部包（~30s）
 
-# ── Daily workflow ──
-ros2-up                            # Start container
-ros2-framework                     # Enter container shell
-ros2-build                         # Build all packages
-make launch-system                 # Launch full system
+# ════════════════════════════════════════════════════
+# 启动（两个终端）
+# ════════════════════════════════════════════════════
 
-# ── Shutdown ──
-ros2-down                          # Stop container
+# 终端 1 — HOST：相机
+cd ~/workspaces/ros2_perception_nav_framework
+source install/setup.bash
+ros2 launch camera_driver camera.launch.py
+
+# 终端 2 — CONTAINER：感知 + 导航
+ros2-framework
+cd /workspaces/ros2_framework && source install/setup.bash
+ros2 launch /workspaces/ros2_framework/launch/system/system_bringup.launch.py \
+    enable_drivers:=false
+
+# ════════════════════════════════════════════════════
+# 关闭
+# ════════════════════════════════════════════════════
+# 终端 1: Ctrl+C
+# 终端 2: exit
+# HOST:   ros2-down
 ```
 
-## 2. Build Flow
+---
 
-```mermaid
-sequenceDiagram
-    participant H as Host
-    participant D as Docker Container
-    participant C as Colcon
-    participant T as Tests
+## 2. 编译（Docker 容器内完成）
 
-    H->>H: make up (start container)
-    H->>D: make shell (attach)
-    D->>C: make build (colcon build)
-    C->>C: 1. Build robot_msgs (interfaces)
-    C->>C: 2. Build L1 packages (drivers, control, tools)
-    C->>C: 3. Build L2 packages (visual_slam, nvblox, nav2)
-    C->>T: make test (optional)
-    T->>D: Test results
-
-    Note over D,T: Ready to launch
-```
-
-## 3. Build Commands
-
-### 3.1 Using Make (Recommended)
+### 完整编译
 
 ```bash
-make build              # Default: RelWithDebInfo
-make build-clean        # Clean rebuild + tests
-make build-release      # Optimized release (-O3)
-make build-debug        # Debug symbols + sanitizers
-make test               # Run all tests
-make test-pkg PKG=camera_driver  # Test specific package
+make build-clean        # 清理 + 编译全部包（推荐：首次或出问题时）
+make build              # 增量编译（仅改动的包）
 ```
 
-### 3.2 Direct colcon
+编译完成后，`install/` 中应包含全部 9 个包：
 
 ```bash
-# Inside container
-bash /workspaces/ros2_framework/scripts/build_all.sh
-
-# Build arguments
-bash scripts/build_all.sh --clean          # Clean build
-bash scripts/build_all.sh --release        # Release build
-bash scripts/build_all.sh --debug          # Debug build
-bash scripts/build_all.sh --packages "visual_slam nvblox_mapping"
-bash scripts/build_all.sh --no-gpu         # CPU-only build (CI)
+ls install/
+# camera_driver  costmap_bridge  data_recorder  nav2_bringup
+# nvblox_mapping  orbbec_camera  orbbec_camera_msgs
+# robot_controller  robot_msgs  system_monitor  visual_slam
 ```
 
-### 3.3 Build Output
-
-```
-build/           ← CMake intermediate files
-install/         ← Colcon install tree (sources setup.bash from here)
-log/             ← Build logs per package
-.ccache/         ← Compiler cache (persisted via Docker volume)
-```
-
-### 3.4 Build Performance
-
-| Scenario | With ccache | Without |
-|---|---|---|
-| First build (cold) | ~5 min | ~5 min |
-| Second build (warm, 1 file changed) | ~30 sec | ~4 min |
-| Second build (warm, no changes) | ~2 sec | ~30 sec |
-
-## 4. Run Commands
-
-### 4.1 Module Launch
+### 容器内手动编译
 
 ```bash
-# Full system (all modules, staggered 0/2/4/5/6s)
-make launch-system
-
-# Individual modules
-make launch-perception   # VSLAM + Nvblox
-make launch-nav          # Nav2 only
-make launch-sensors      # Camera drivers only
-
-# With arguments
-ros2 launch system system_bringup.launch.py \
-  enable_navigation:=false \
-  enable_perception:=true
+ros2-framework
+cd /workspaces/ros2_framework
+source /opt/ros/humble/setup.bash
+bash scripts/build_all.sh
 ```
 
-### 4.2 Debug Launch
+---
+
+## 3. 启动（两个终端）
+
+### 终端 1 — HOST：相机驱动
 
 ```bash
-# RViz with pre-configured displays
-make rviz
+cd ~/workspaces/ros2_perception_nav_framework
+source install/setup.bash
 
-# Full system with debug logging
-ros2 launch system system_bringup.launch.py \
-  ros_args:='--log-level debug'
-
-# Specific node debug
-ros2 run visual_slam visual_slam_node --ros-args --log-level debug
+ros2 launch camera_driver camera.launch.py
 ```
 
-### 4.3 Using docker-compose Profiles
-
+验证：
 ```bash
-# SLAM only
-docker compose -f docker/docker-compose.yml --profile slam up
-
-# Perception (sensors + VSLAM + Nvblox)
-docker compose -f docker/docker-compose.yml --profile perception up
-
-# Navigation
-docker compose -f docker/docker-compose.yml --profile navigation up
-
-# All services
-docker compose -f docker/docker-compose.yml --profile all up
-
-# Stop specific profile
-docker compose -f docker/docker-compose.yml --profile slam down
+ros2 topic hz /camera/left_ir/image_raw      # → ~30 Hz
+ros2 topic hz /camera/depth/image_raw         # → ~30 Hz
+ros2 run tf2_ros tf2_echo base_link camera_link
 ```
 
-## 5. Test Commands
+### 终端 2 — CONTAINER：感知 + 导航
 
 ```bash
-# Run all tests
-make test
+ros2-framework
+cd /workspaces/ros2_framework
+source install/setup.bash
 
-# Specific package tests
-make test-pkg PKG=robot_msgs
-
-# Run with verbose output
-docker compose exec robot-shell bash -c \
-  "cd /workspaces/ros2_framework && colcon test --event-handlers console_direct+"
-
-# View test results
-docker compose exec robot-shell bash -c \
-  "cd /workspaces/ros2_framework && colcon test-result --verbose"
+ros2 launch /workspaces/ros2_framework/launch/system/system_bringup.launch.py \
+    enable_drivers:=false
 ```
 
-## 6. Data Recording
+> **`enable_drivers:=false` 是必需的**：相机已在 HOST 运行，跳过容器内相机驱动。
 
+ros2 launch /workspaces/ros2_framework/launch/perception/perception_bringup.launch.py
+
+ros2 launch /workspaces/ros2_framework/launch/navigation/navigation_pipeline.launch.py
+验证：
 ```bash
-# Record all topics
-make record
-
-# Record specific topics
-make record-topics TOPICS="/camera/infra1/image_rect_raw /tf /odom"
-
-# Play back a recording
-make play-bag BAG=data/bags/session_20260516_120000
-
-# Inside container — record with compression
-ros2 bag record -a --compression-mode file --compression-format zstd \
-  -o /workspaces/ros2_framework/data/bags/compressed_session
-
-# Play with rate control
-ros2 bag play data/bags/session --rate 0.5  # Half speed
+ros2 run tf2_ros tf2_echo map base_link       # → 持续更新
+ros2 topic hz /visual_slam/tracking/odometry  # → ~30 Hz
+ros2 topic hz /nvblox_node/map_slice           # → ~5 Hz
 ```
 
-## 7. RViz Verification
+---
 
-```bash
-# Launch RViz with framework config
-make rviz
+## 4. 启动参数
 
-# Or inside container
-rviz2 -d /workspaces/ros2_framework/config/rviz/default.rviz
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `enable_drivers` | `true` | **Docker 内设为 `false`** — 相机在 HOST |
+| `enable_perception` | `true` | VSLAM + Nvblox |
+| `enable_navigation` | `true` | Nav2 导航管线 |
+| `enable_control` | `true` | 机器人控制器 |
+| `enable_monitor` | `true` | 系统监控 |
+| `robot_namespace` | `robot_0` | 多机器人命名空间 |
+
+### 启动时序
+
+```
+HOST:  t=0s   相机驱动        → /camera/*
+Docker:t=2s   visual_slam     → /tf + /odom
+       t=5s   nvblox          → /nvblox_node/map_slice
+       t=2s   costmap_bridge  → /map
+       t=4s   Nav2            → /plan + /cmd_vel
+       t=6s   监控             → /robot_status
 ```
 
-**Verify in RViz**:
-1. Check TF displays green arrows for all frames
-2. `/map` shows occupancy grid (if SLAM is running)
-3. `/visual_slam/tracking/odometry` path shows blue trajectory
-4. `/nvblox_node/mesh` shows 3D reconstruction (if enabled)
-5. `/plan` shows green dashed global path
-6. `/local_plan` shows yellow MPPI trajectory samples
+---
 
-## 8. Full Workflow: New Developer Onboarding
+## 5. 按模块启动（调试）
 
 ```bash
-# Day 0: One-time setup (15 min)
-cd /home/jetson/workspaces
-git clone <repo-url> ros2_perception_nav_framework
-cd ros2_perception_nav_framework
-bash scripts/setup_workspace.sh
-source ~/.bashrc
+# 仅感知
+ros2 launch /workspaces/ros2_framework/launch/perception/perception_bringup.launch.py
 
-# Day 1: Build & explore
-ros2-up                                    # Start container
-ros2-framework                             # Enter shell
-ros2-build                                 # Build (5 min)
-ros2 launch drivers sensors_bringup.launch.py  # Test camera
-ros2 topic list                            # See what's publishing
+# 仅导航
+ros2 launch /workspaces/ros2_framework/launch/navigation/navigation_pipeline.launch.py
 
-# Day 2: Run perception
-ros2 launch perception perception_bringup.launch.py
-make rviz                                  # Visualize
-
-# Day N: Modify code
-# Edit on host → Build in container → Test → Commit
-vim src/perception/visual_slam/config/visual_slam_params.yaml
-make build
+# 单独 VSLAM
 ros2 launch visual_slam visual_slam_bringup.launch.py
+
+# 单独 Nvblox（需 VSLAM 已运行）
+ros2 launch nvblox_mapping nvblox_bringup.launch.py
 ```
 
-## 9. Container Lifecycle
+---
 
-```mermaid
-stateDiagram-v2
-    [*] --> Down
-    Down --> Up: make up / docker compose up
-    Up --> Building: make build
-    Building --> Running: make shell / make launch-system
-    Running --> Running: Modify code → make build → re-launch
-    Running --> Down: make down / docker compose down
-    Down --> Up: Restart
-    Down --> Clean: make clean-ws
-    Clean --> [*]
+## 6. 验证检查清单
+
+```bash
+# [ ] 相机
+ros2 topic hz /camera/left_ir/image_raw              # → ~30 Hz
+
+# [ ] TF 链
+ros2 run tf2_ros tf2_echo map base_link               # → 持续更新
+
+# [ ] VSLAM 里程计
+ros2 topic hz /visual_slam/tracking/odometry          # → ~30 Hz
+
+# [ ] Nvblox 地图
+ros2 topic hz /nvblox_node/map_slice                  # → ~5 Hz
+
+# [ ] Bridge → /map
+ros2 topic hz /map                                     # → ~5 Hz
+ros2 topic info /map --verbose | grep Durability      # → TRANSIENT_LOCAL
+
+# [ ] Nav2 生命周期
+ros2 lifecycle list                                    # → 全部 active
+
+# [ ] 发送导航目标（Rviz "2D Goal Pose" 或 CLI）
+ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
+  "{pose: {header: {frame_id: map}, pose: {position: {x: 3.0, y: 2.0}, orientation: {w: 1.0}}}}"
 ```
 
-## 10. Environment Variables Reference
+---
 
-| Variable | Where Set | Purpose |
-|---|---|---|
-| `ROS_DOMAIN_ID` | docker/.env | DDS partition (default 99) |
-| `RMW_IMPLEMENTATION` | docker/.env | Middleware (fastrtps) |
-| `FASTRTPS_DEFAULT_PROFILES_FILE` | entrypoint.sh | DDS XML path |
-| `DISPLAY` | docker/.env | X11 ($DISPLAY or :0) |
-| `RCUTILS_COLORIZED_OUTPUT` | Dockerfile | Colored logs (1) |
-| `CCACHE_DIR` | Dockerfile.dev | ccache location |
-| `CCACHE_MAXSIZE` | Dockerfile.dev | Cache size limit (10G) |
+## 7. RViz 可视化
 
-## 11. Production vs Development
+```bash
+make rviz
+# 或容器内:
+rviz2 -d /workspaces/ros2_framework/config/rviz/navigation.rviz
+```
 
-| Aspect | Dev Mode | Production Mode |
-|---|---|---|
-| Build type | `RelWithDebInfo` | `Release` |
-| Symbol level | Full debug info | Stripped |
-| Sanitizers | Enabled (asan, ubsan) | Disabled |
-| ccache | Enabled (10GB) | Disabled |
-| Tests | Run after build | Not run |
-| Logging | DEBUG / INFO | WARN / ERROR |
-| Workspace mount | bind (rw) | Copy (ro) |
+---
+
+## 8. 数据录制
+
+```bash
+# 感知管线
+ros2 bag record \
+  /camera/left_ir/image_raw /camera/right_ir/image_raw \
+  /camera/depth/image_raw /visual_slam/tracking/odometry \
+  /nvblox_node/map_slice /tf /tf_static \
+  -o data/bags/perception_test
+
+# 全部（排除点云节省空间）
+ros2 bag record -a --exclude '/camera/depth/points' -o data/bags/session
+```
+
+---
+
+## 9. 新开发者上手
+
+```bash
+# Day 0: 搭建
+git clone <repo-url> && cd ros2_perception_nav_framework
+bash scripts/setup_workspace.sh && source ~/.bashrc
+
+# Day 1: 编译 + 测试
+make build-clean
+source install/setup.bash
+ros2 launch camera_driver camera.launch.py     # 测试相机
+# 另一个终端:
+ros2-framework
+cd /workspaces/ros2_framework && source install/setup.bash
+ros2 launch /workspaces/ros2_framework/launch/system/system_bringup.launch.py \
+    enable_drivers:=false
+
+# Day N: 修改代码 → 增量编译 → 重启
+vim src/perception/visual_slam/config/visual_slam_params.yaml
+make build                                       # 增量编译（仅改动的包）
+```
+
+---
+
+## 10. 常见问题
+
+| 问题 | 原因 | 解决 |
+|------|------|------|
+| `ros2-build: command not found` | 容器内无此 alias | 从 HOST 执行 `make build` |
+| `CMakeCache.txt is different` | build/ 残留旧环境编译缓存 | `make build-clean` |
+| `orbbec_camera not found` (Docker) | `camera_driver` 是 ROS2 包，colcon 不递归其子目录 | 已修复：`build_all.sh` 显式指定 Orbbec SDK 路径 |
+| `isaac_ros_visual_slam not found` | Docker 镜像不对 | 确认使用 `isaac_ros_dev-aarch64:latest` |
+| `Permission denied` 删除 build/ | Docker root 创建的文件 | `docker compose exec -u root robot-shell rm -rf /workspaces/ros2_framework/build` |
+| TF chain 不完整 | VSLAM 未收到立体图像 | 检查相机和 `ROS_DOMAIN_ID=99` |
+| `/map` 无数据 | costmap_bridge 或 Nvblox 异常 | 检查 Nvblox 输入和 TF |

@@ -1,4 +1,9 @@
-# 依赖图
+---
+translated_from: docs/dependency.md
+translated_date: 2026-07-09
+---
+
+# 依赖关系图
 
 > 系统依赖、ROS2 依赖、外部仓库、版本锁定
 
@@ -6,23 +11,23 @@
 
 ## 1. 系统依赖
 
-| 依赖 | 版本 | 需求方 | 安装方式 |
+| 依赖 | 版本 | 使用者 | 安装方式 |
 |---|---|---|---|
 | Ubuntu | 22.04 (arm64) | 全部 | JetPack 6.0 |
 | ROS2 | Humble | 全部 | JetPack SDK |
-| CUDA | 12.6 | VSLAM、Nvblox | JetPack SDK |
-| cuDNN | 8.9 | 目标检测（未来） | JetPack SDK |
-| TensorRT | 8.6 | DNN 推理（未来） | JetPack SDK |
+| CUDA | 12.6 | VSLAM, Nvblox | JetPack SDK |
+| cuDNN | 8.9 | 目标检测（预留） | JetPack SDK |
+| TensorRT | 8.6 | DNN 推理（预留） | JetPack SDK |
 | Docker | 24+ | 容器化 | apt |
-| nvidia-docker2 | 最新 | GPU 透传 | apt |
-| Git LFS | 最新 | 大文件 | apt |
-| Python | 3.10 | Python 节点 | apt |
+| nvidia-docker2 | latest | GPU 直通 | apt |
+| Git LFS | latest | 大文件管理 | apt |
+| Python | 3.10 | Python Node | apt |
 
 ## 2. 核心 ROS2 依赖
 
 ```mermaid
 graph TB
-    subgraph ROS2_CORE["ROS2 Humble 核心"]
+    subgraph ROS2_CORE["ROS2 Humble Core"]
         RCLCPP["rclcpp"]
         RCLPY["rclpy"]
         STD["std_msgs"]
@@ -38,7 +43,7 @@ graph TB
         LAUNCH["launch / launch_ros"]
     end
 
-    subgraph OUR_PKGS["框架包"]
+    subgraph OUR_PKGS["框架 Package"]
         direction LR
         MSGS["robot_msgs"]
         CAM["camera_driver"]
@@ -90,86 +95,95 @@ graph TB
 
 ## 3. NVIDIA Isaac ROS 依赖
 
-| 包 | 版本 | GPU | 我们的封装 |
+| Package | 版本 | GPU | 我们的包装器 |
 |---|---|---|---|
 | `isaac_ros_visual_slam` | 3.2 | 是 | `visual_slam`（launch + config） |
 | `isaac_ros_nvblox` | 3.2 | 是 | `nvblox_mapping`（launch + config） |
 | `isaac_ros_nitros` | 3.2 | 是 | （visual_slam 的依赖） |
 | `isaac_ros_common` | 3.2 | 否 | （launch 工具、测试辅助） |
-| `isaac_ros_visual_slam_interfaces` | 3.2 | 否 | （运行依赖） |
+| `isaac_ros_visual_slam_interfaces` | 3.2 | 否 | （执行依赖） |
 
-**来源**: Isaac ROS Docker 镜像中预编译
-**我们绝不修改这些包** — 仅通过 launch 文件和 YAML 参数文件封装调用。
+**来源**：预构建于 Isaac ROS Docker 镜像中
+**我们不对其进行修改** — 仅通过 launch 文件和参数 YAML 进行包装。
 
 ## 4. Nav2 依赖
 
-| 包 | 版本 | 用途 |
+| Package | 版本 | 用途 |
 |---|---|---|
-| `nav2_planner` | 1.1.x | 规划器服务器 |
-| `nav2_navfn_planner` | 1.1.x | Dijkstra/A* 全局规划器 |
-| `nav2_smac_planner` | 1.1.x | Hybrid-A* 规划器（可选） |
-| `nav2_controller` | 1.1.x | 控制器服务器 |
-| `nav2_mppi_controller` | 1.1.x | MPPI 采样控制器 |
-| `nav2_behaviors` | 1.1.x | 恢复行为（spin、backup） |
+| `nav2_bringup` | 1.1.x (Humble) | 官方 Nav2 bringup launch |
+| `nav2_planner` | 1.1.x | Planner 服务器 |
+| `nav2_navfn_planner` | 1.1.x | Dijkstra/A* 全局 Planner |
+| `nav2_smac_planner` | 1.1.x | Hybrid-A* Planner（可选） |
+| `nav2_controller` | 1.1.x | Controller 服务器 |
+| `nav2_mppi_controller` | 1.1.x | MPPI 基于采样的 Controller |
+| `nav2_behaviors` | 1.1.x | 恢复行为（旋转、后退） |
 | `nav2_bt_navigator` | 1.1.x | 行为树导航器 |
-| `nav2_costmap_2d` | 1.1.x | 2D 代价地图 |
-| `nav2_voxel_grid` | 1.1.x | 3D 体素层 |
+| `nav2_costmap_2d` | 1.1.x | 2D Costmap |
+| `nav2_voxel_grid` | 1.1.x | 3D 体素 Costmap 层 |
 | `nav2_map_server` | 1.1.x | 地图加载/保存 |
 | `nav2_amcl` | 1.1.x | 自适应蒙特卡洛定位 |
-| `nav2_lifecycle_manager` | 1.1.x | 节点生命周期管理 |
+| `nav2_lifecycle_manager` | 1.1.x | Node 生命周期管理 |
 | `nav2_waypoint_follower` | 1.1.x | 航点导航 |
-| `nav2_velocity_smoother` | 1.1.x | 速度平滑 |
+| `nav2_velocity_smoother` | 1.1.x | 速度曲线平滑 |
+| `nav2_common` | 1.1.x | 共享工具集 |
 
-## 5. Python 依赖
+## 5. 传感器驱动依赖
+
+| Package | 版本 | 传感器 |
+|---|---|---|
+| `realsense2_camera` | 4.51+ | Intel RealSense D435/D455 |
+| `librealsense2` | 2.54+ | （系统库） |
+
+## 6. Python 依赖
 
 ```
-# 核心（Dockerfile.base 中安装）
+# 核心依赖（在 Dockerfile.base 中安装）
 numpy scipy matplotlib
 pyyaml lark-parser
 transformations
 opencv-python-headless
 jupyter jupyterlab
 
-# 编译工具
+# 构建工具
 colcon-common-extensions colcon-mixin
 rosdep rosinstall-generator vcstool
 
-# 开发工具（Dockerfile.dev 中安装）
+# 开发工具（Dockerfile.dev）
 pytest pytest-cov pytest-repeat
 pre-commit black isort
 ros2-numpy evo
 tensorboard
 ```
 
-## 6. 安装所有依赖
+## 7. 安装所有依赖
 
 ```bash
-# 容器内
+# 在容器内执行
 make deps-install
 
-# 或直接使用
+# 或直接执行
 cd /workspaces/ros2_framework
 rosdep install --from-paths src --ignore-src -r -y
 
-# 检查缺失依赖
+# 检查缺失的依赖
 make deps-check
 ```
 
-## 7. 版本锁定策略
+## 8. 版本锁定策略
 
 ```yaml
-# .gitmodules — 锁定 Isaac ROS 子模块
+# .gitmodules — 锁定 Isaac ROS submodule
 [submodule "third_party/isaac_ros_common"]
     branch = release-3.2
 
 # Dockerfile — 通过摘要标签锁定基础镜像
 FROM nvcr.io/nvidia/isaac/ros:aarch64-ros2_humble_<SHA256>
 
-# ROS2 包 — 由 Humble 发行版日期锁定
-# 使用 rosdep 配合 Humble distro 文件
+# ROS2 packages — 通过 Humble 发行日期锁定
+# 使用 rosdep 配合 Humble 发行版文件
 ```
 
-## 8. 依赖升级流程
+## 9. 依赖升级流程
 
 ```bash
 # 1. 检查依赖更新
@@ -179,18 +193,18 @@ rosdep update
 make image-base
 make image-dev
 
-# 3. 完整 Clean 编译
+# 3. 完整清理重新构建
 make build-clean
 
 # 4. 运行测试
 make test
 
-# 5. 提交锁文件
+# 5. 提交更新后的锁定文件
 git add .gitmodules docker/Dockerfile.base docker/Dockerfile.dev
-git commit -m "deps: 升级 Isaac ROS 至 3.2.1"
+git commit -m "deps: 将 Isaac ROS 更新至 3.2.1"
 ```
 
-## 9. 完整依赖层级图
+## 10. 依赖关系图（完整）
 
 ```mermaid
 graph TB
@@ -201,7 +215,7 @@ graph TB
         DOCKER["Docker 24+"]
     end
 
-    subgraph LEVEL1["第 1 级：Isaac ROS 核心"]
+    subgraph LEVEL1["第 1 级：Isaac ROS Core"]
         IR_CORE["isaac_ros_common"]
         IR_NITROS["isaac_ros_nitros"]
     end
@@ -212,7 +226,7 @@ graph TB
     end
 
     subgraph LEVEL3["第 3 级：ROS2 生态"]
-        NAV2["Nav2（15 个包）"]
+        NAV2["Nav2（15 个 package）"]
         RS2["realsense2_camera"]
         SLAM_TB["slam_toolbox"]
     end
@@ -221,8 +235,8 @@ graph TB
         ROBOT_MSGS["robot_msgs"]
     end
 
-    subgraph LEVEL5["第 5 级：框架包"]
-        PKGS["8 个内部包"]
+    subgraph LEVEL5["第 5 级：框架 Package"]
+        PKGS["8 个内部 package"]
     end
 
     LEVEL0 --> LEVEL1

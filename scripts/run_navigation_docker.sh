@@ -54,7 +54,7 @@ docker run --rm -it \
     -e DISPLAY="${_display_env}" \
     -e NVIDIA_VISIBLE_DEVICES=all \
     -e NVIDIA_DRIVER_CAPABILITIES=all \
-    -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-99}" \
+    -e ROS_DOMAIN_ID="99" \
     -e RMW_IMPLEMENTATION="${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}" \
     -e FASTRTPS_DEFAULT_PROFILES_FILE="/workspaces/ros2_framework/config/environment/fastdds.xml" \
     -e QT_X11_NO_MITSHM=1 \

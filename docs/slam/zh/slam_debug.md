@@ -1,165 +1,87 @@
-# Visual SLAM 调试指南
+---
+status: current
+last_verified: 2026-07-09
+translated_from: docs/slam/slam_debug.md
+translated_date: 2026-07-09
+---
 
-## 快速健康检查
+# Visual SLAM 调试指南（中文版）
+
+> Isaac ROS Visual SLAM 调试方法 — 含立体视觉诊断
+
+---
+
+## 1. 快速诊断
 
 ```bash
-export ROS_DOMAIN_ID=30
-
-# 1. 相机是否在发布？
-ros2 topic hz /camera/left_ir/image_raw
-
-# 2. VSLAM 是否在运行？
+ros2 node info /visual_slam_node
+ros2 topic hz /visual_slam/image_0
+ros2 topic hz /visual_slam/image_1
 ros2 topic hz /visual_slam/tracking/odometry
-
-# 3. TF 是否正确？
-ros2 run tf2_tools view_frames
-
-# 4. 跟踪是否活跃？
-ros2 topic echo /visual_slam/tracking/odometry | grep -A5 "pose:"
+ros2 run tf2_ros tf2_echo map base_link
 ```
 
-## 常见问题
+## 2. 常见调试场景
 
-### 1. 看不到 VSLAM Topic
+### 2.1 VSLAM 无法初始化
 
-**症状**：`ros2 topic list | grep visual_slam` 无输出。
-
-**原因**：
-- 主机与 Docker 的 ROS_DOMAIN_ID 不匹配
-- VSLAM 容器未运行
-- GPU 不可用（cuVSLAM 初始化失败）
-
-**解决**：
 ```bash
-# 检查 ROS_DOMAIN_ID
-echo $ROS_DOMAIN_ID  # 应为 30
-
-# 检查 Docker 容器
-docker ps | grep ros2_vslam
-
-# 检查容器内 GPU
-docker exec ros2_vslam nvidia-smi
-```
-
-### 2. 无里程计输出
-
-**症状**：`/visual_slam/tracking/odometry` topic 存在但 `ros2 topic echo` 无数据。
-
-**原因**：
-- VSLAM 未收到双目图像
-- TF 链不完整（找不到 base_frame → 光轴坐标系）
-- 相机图像未到达（编码/格式问题）
-- GPU 显存耗尽
-
-**解决**：
-```bash
-# 检查图像接收
 ros2 topic hz /camera/left_ir/image_raw
 ros2 topic hz /camera/right_ir/image_raw
-
-# 检查 TF
-ros2 run tf2_ros tf2_echo base_link camera_left_ir_optical_frame
-
-# 查看 VSLAM 日志
-docker logs ros2_vslam
+ros2 topic echo /camera/left_ir/image_raw --once | grep -E "width|height"
+ros2 topic echo /camera/left_ir/camera_info --once | grep -E "fx|fy|width|height"
 ```
 
-### 3. 帧间隔告警
-
-**症状**：`当前帧与上一帧间隔 [33.37ms] 超过阈值 [22.00ms]`
-
-**解决**：
-```yaml
-# 在 VSLAM 参数或启动参数中：
-image_jitter_threshold_ms: 35.0
-```
-
-### 4. TF 查找失败
-
-**症状**：VSLAM 报错 "frame does not exist" 或 "extrapolation into the past"。
-
-**原因**：
-- 相机驱动未发布 TF（`publish_tf: false`）
-- 静态 TF 未发布
-- ROS_DOMAIN_ID 不匹配（主机 TF 在 Docker 中不可见）
-
-**解决**：
-```bash
-# 验证相机 TF
-ros2 run tf2_ros tf2_echo camera_link camera_left_ir_optical_frame
-
-# 验证静态 TF
-ros2 run tf2_ros tf2_echo base_link camera_link
-```
-
-### 5. 帧率偏低
-
-**症状**：相机或里程计频率 < 30 Hz。
-
-**原因**：
-- USB 带宽饱和（彩色 + 深度 + 红外同时启用）
-- CPU 降频
-- 其他进程抢占 GPU
-
-**解决**：
-```bash
-# 关闭不必要的流
-ros2 launch camera_driver camera.launch.py \
-    enable_color:=false \
-    enable_depth:=false \
-    enable_point_cloud:=false
-```
-
-## 调试命令速查
+### 2.2 跟踪质量差
 
 ```bash
-# 查看所有 VSLAM topic
-ros2 topic list | grep visual_slam
+ros2 topic echo /visual_slam/tracking/odometry --once
+ros2 topic hz /visual_slam/tracking/odometry
+# 应为 ~30 Hz — 如果更低，GPU 可能过载
+ros2 run tf2_ros tf2_monitor
+```
 
-# 实时查看里程计
-ros2 topic echo /visual_slam/tracking/odometry
+### 2.3 立体同步问题
 
-# 查看 VSLAM 状态
-ros2 topic echo /visual_slam/status
+```bash
+ros2 topic hz /camera/left_ir/image_raw &
+ros2 topic hz /camera/right_ir/image_raw &
+ros2 param get /camera/ob_camera_node enable_frame_sync
+ros2 param get /visual_slam_node image_jitter_threshold_ms
+```
 
-# 查看图像帧率
-ros2 topic hz /camera/left_ir/image_raw --window 10
-ros2 topic hz /camera/right_ir/image_raw --window 10
+### 2.4 TF 链中断
 
-# 查看 TF 树
+```bash
 ros2 run tf2_tools view_frames
-
-# 查看特定变换
-ros2 run tf2_ros tf2_echo odom base_link
-
-# 监控 Docker 容器资源
-docker stats ros2_vslam
-
-# 获取 VSLAM 日志
-docker logs ros2_vslam --tail 100
-
-# 获取详细 VSLAM 日志文件
-docker exec ros2_vslam cat /home/admin/.ros/log/$(ls -t /home/admin/.ros/log/ | head -1)/launch.log
+ros2 run tf2_ros tf2_echo map odom          # ~1 Hz
+ros2 run tf2_ros tf2_echo odom base_link    # ~30 Hz
+ros2 run tf2_ros tf2_echo base_link camera_link
+ros2 topic hz /tf
 ```
 
-## 重启流程
+## 3. 性能监控
 
 ```bash
-# 1. 停止 VSLAM
-docker rm -f ros2_vslam
+nvidia-smi
+top -p $(pgrep -f visual_slam_node)
+ros2 topic bw /camera/left_ir/image_raw
+```
 
-# 2. 停止相机
-pkill -f orbbec_camera_node
+## 4. 完整诊断脚本
 
-# 3. 重启相机
-export ROS_DOMAIN_ID=99
-ros2 launch camera_driver camera.launch.py \
-    enable_color:=false enable_depth:=false \
-    enable_point_cloud:=false log_level:=none &
-
-# 4. 等待相机就绪
-sleep 8
-
-# 5. 重启 VSLAM
-./scripts/run_vslam_docker.sh
+```bash
+#!/bin/bash
+echo "=== VSLAM 诊断 ==="
+echo -n "节点运行: "
+ros2 node list 2>/dev/null | grep visual_slam_node || echo "未找到"
+echo -n "IR 左目速率: "
+ros2 topic hz /camera/left_ir/image_raw --window 5 2>/dev/null | tail -1
+echo -n "IR 右目速率: "
+ros2 topic hz /camera/right_ir/image_raw --window 5 2>/dev/null | tail -1
+echo -n "里程计速率: "
+ros2 topic hz /visual_slam/tracking/odometry --window 5 2>/dev/null | tail -1
+echo -n "TF 链: "
+timeout 3 ros2 run tf2_ros tf2_echo map base_link 2>/dev/null && echo "正常" || echo "中断"
+echo "=== 完成 ==="
 ```

@@ -1,72 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- ======================================================================= -->
-<!-- Fast-DDS Configuration for Jetson Orin NX + Docker -->
-<!-- ======================================================================= -->
-<!-- Optimized for: multi-container DDS discovery, shared memory disabled, -->
-<!-- UDP transport with TTL for cross-container communication. -->
-<!-- ======================================================================= -->
 <profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
-
-  <!-- ======================================================================= -->
-  <!-- Default Participant Profile -->
-  <!-- ======================================================================= -->
   <participant profile_name="default_participant" is_default_profile="true">
     <rtps>
-      <!-- Discovery: use Simple Discovery Protocol -->
-      <builtin>
-        <initialPeersList>
-          <!-- Localhost peers for same-container processes -->
-          <locator>
-            <udpv4>
-              <address>127.0.0.1</address>
-            </udpv4>
-          </locator>
-        </initialPeersList>
-        <discovery_config>
-          <simpleEDP>
-            <PUBWRITER_SUBREADER>true</PUBWRITER_SUBREADER>
-            <PUBREADER_SUBWRITER>true</PUBREADER_SUBWRITER>
-          </simpleEDP>
-        </discovery_config>
-        <metatrafficUnicastLocator>
-          <locator>
-            <udpv4>
-              <address>127.0.0.1</address>
-            </udpv4>
-          </locator>
-        </metatrafficUnicastLocator>
-      </builtin>
-
-      <!-- Participant naming for debugging -->
-      <name>ros2_framework</name>
-
-      <!-- Disable shared memory (Docker containers can't share SHM easily) -->
-      <participantID>0</participantID>
-      <useBuiltinTransports>false</useBuiltinTransports>
+      <useBuiltinTransports>true</useBuiltinTransports>
     </rtps>
   </participant>
-
-  <!-- ======================================================================= -->
-  <!-- Transport Configuration -->
-  <!-- ======================================================================= -->
-  <transport_descriptors>
-    <transport_descriptor>
-      <transport_id>UDPv4Transport</transport_id>
-      <type>UDPv4</type>
-      <!-- Allow discovery across Docker containers via host networking -->
-      <sendBufferSize>1048576</sendBufferSize>
-      <receiveBufferSize>1048576</receiveBufferSize>
-      <TTL>1</TTL>
-      <maxMessageSize>65500</maxMessageSize>
-      <maxInitialPeersRange>10</maxInitialPeersRange>
-    </transport_descriptor>
-
-    <!-- Disable SHM transport for Docker compatibility -->
-    <transport_descriptor>
-      <transport_id>SHMTransport</transport_id>
-      <type>SHM</type>
-      <enabled>false</enabled>
-    </transport_descriptor>
-  </transport_descriptors>
-
 </profiles>

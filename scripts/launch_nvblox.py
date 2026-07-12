@@ -65,7 +65,7 @@ def main():
                 "enable_landmarks_view": True,
                 "enable_observations_view": True,
                 "enable_localization_n_mapping": False,
-                "image_jitter_threshold_ms": 35.0,
+                "image_jitter_threshold_ms": 70.0,
                 "camera_optical_frames": [
                     "camera_left_ir_optical_frame",
                     "camera_right_ir_optical_frame",

@@ -6,32 +6,37 @@
 #   docker compose -f docker/docker-compose.yml exec robot-shell bash
 # ============================================================================
 
-version: "3.9"
-
 # ---------------------------------------------------------------------------
 # Reusable anchors
 # ---------------------------------------------------------------------------
 x-ros-base: &ros-base
-  image: ros2_framework:dev
+  image: isaac_ros_dev-aarch64:latest
   network_mode: host
   privileged: true
   ipc: host
   pid: host
+  shm_size: "256m"
+  restart: unless-stopped
   environment:
     - DISPLAY=${DISPLAY:-:0}
     - NVIDIA_VISIBLE_DEVICES=all
     - NVIDIA_DRIVER_CAPABILITIES=all
-    - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-99}
+    - ROS_DOMAIN_ID=99
     - RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
-    - FASTRTPS_DEFAULT_PROFILES_FILE=/workspaces/ros2_framework/config/environment/fastdds.xml
     - RCUTILS_COLORIZED_OUTPUT=1
     - QT_X11_NO_MITSHM=1
+    - ISAAC_ROS_WS=/workspaces/ros2_framework
   volumes:
     # Workspace source (bind-mount for live editing)
     - type: bind
       source: ${WORKSPACE_ROOT:-../}
       target: /workspaces/ros2_framework
-    # Isaac ROS prebuilt (read-only)
+    # Framework entrypoint (bind-mount from project)
+    - type: bind
+      source: ./configs/entrypoint.sh
+      target: /entrypoint.sh
+      read_only: true
+    # Isaac ROS workspace assets (test data, models)
     - type: bind
       source: ${ISAAC_ROS_WORKSPACE:-/home/jetson/workspaces/isaac_ros-dev}
       target: /workspaces/isaac_ros-dev
@@ -96,7 +101,7 @@ services:
     entrypoint: ["/entrypoint.sh"]
     command: >
       bash -c "
-      ros2 launch perception visual_slam_bringup.launch.py
+      ros2 launch /workspaces/ros2_framework/src/perception/visual_slam/launch/visual_slam_bringup.launch.py
       "
 
   # -- Nvblox 3D Reconstruction ----------------------------------------------
@@ -110,7 +115,7 @@ services:
     entrypoint: ["/entrypoint.sh"]
     command: >
       bash -c "
-      ros2 launch perception nvblox_bringup.launch.py
+      ros2 launch /workspaces/ros2_framework/src/perception/nvblox/launch/nvblox_bringup.launch.py
       "
 
   # -- Nav2 Navigation Stack -------------------------------------------------
@@ -123,7 +128,8 @@ services:
     entrypoint: ["/entrypoint.sh"]
     command: >
       bash -c "
-      ros2 launch navigation nav_bringup.launch.py
+      ros2 launch /workspaces/ros2_framework/launch/navigation/navigation_pipeline.launch.py
+      params_file:=/workspaces/ros2_framework/config/nav2/nav2_params.yaml
       "
 
   # -- Sensor Drivers --------------------------------------------------------
@@ -137,7 +143,7 @@ services:
     entrypoint: ["/entrypoint.sh"]
     command: >
       bash -c "
-      ros2 launch drivers sensors_bringup.launch.py
+      ros2 launch /workspaces/ros2_framework/launch/drivers/sensors_bringup.launch.py
       "
 
   # -- RViz2 Visualization ---------------------------------------------------

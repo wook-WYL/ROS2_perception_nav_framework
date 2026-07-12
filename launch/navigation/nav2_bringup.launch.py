@@ -50,7 +50,7 @@ def generate_launch_description():
         DeclareLaunchArgument("autostart", default_value="true"),
         DeclareLaunchArgument("map_topic", default_value="/map",
                               description="Topic for global costmap static layer"),
-        DeclareLaunchArgument("odom_topic", default_value="/odom"),
+        DeclareLaunchArgument("odom_topic", default_value="/visual_slam/tracking/odometry"),
         DeclareLaunchArgument("namespace", default_value="",
                               description="Robot namespace"),
     ]

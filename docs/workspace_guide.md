@@ -1,3 +1,9 @@
+---
+status: current
+last_verified: 2026-07-09
+verified_against: launch/system/system_bringup.launch.py + src/ directory structure
+---
+
 # Workspace Guide
 
 > 工作空间结构、命名规范、扩展指南
@@ -10,12 +16,13 @@
 ros2_perception_nav_framework/          ← $WORKSPACE_ROOT
 │
 ├── config/                             ← 全局参数（独立于编译产物）
+│   ├── camera/gemini335l_params.yaml   ← Gemini 335L 相机配置
 │   ├── environment/fastdds.xml         ← DDS 配置
 │   ├── robot/robot_params.yaml         ← 机器人硬件参数（单真相源）
 │   ├── rosdep/base_deps.yaml           ← 自定义 rosdep 规则
-│   ├── rviz/default.rviz               ← 默认 RViz 配置
-│   ├── sensors/                        ← 传感器标定参数
-│   └── nav2/                           ← Nav2 全局 override
+│   ├── rviz/                           ← RViz 配置 (default, nav, nvblox)
+│   ├── slam/visual_slam_params.yaml    ← VSLAM 参数
+│   └── nav2/                           ← Nav2 全局配置
 │
 ├── docker/                             ← Docker 构建与编排
 │   ├── Dockerfile.base                 ← 基础镜像
@@ -31,29 +38,30 @@ ros2_perception_nav_framework/          ← $WORKSPACE_ROOT
 │   ├── perception/                     ← 感知模块启动
 │   ├── navigation/                     ← 导航模块启动
 │   ├── drivers/                        ← 传感器驱动启动
+│   ├── sensors/                        ← 相机 launch
 │   ├── control/                        ← 控制模块启动
 │   └── debug/                          ← 调试工具启动
 │
 ├── src/                                ← 所有 ROS2 package
 │   ├── interfaces/                     ← 自定义接口层
-│   │   ├── robot_msgs/                 ← 机器人专用消息
-│   │   └── sensor_msgs/                ← 传感器消息（reserved）
+│   │   └── robot_msgs/                 ← 机器人专用消息 (4 msg + 1 srv + 1 action)
 │   │
 │   ├── perception/                     ← 感知模块
-│   │   ├── visual_slam/                ← VSLAM 包装器
-│   │   ├── nvblox/                     ← Nvblox 包装器
+│   │   ├── visual_slam/                ← VSLAM 包装器 (package: visual_slam)
+│   │   ├── nvblox/                     ← Nvblox 包装器 (package: nvblox_mapping)
 │   │   ├── object_detection/           ← 目标检测（reserved）
 │   │   └── sensor_fusion/              ← 多传感器融合（reserved）
 │   │
 │   ├── navigation/                     ← 导航模块
 │   │   ├── nav2_bringup/               ← Nav2 配置+启动
+│   │   ├── costmap_bridge/             ← QoS 桥接器
 │   │   └── path_planning/              ← 路径规划（reserved）
 │   │
 │   ├── control/                        ← 控制模块
 │   │   └── robot_controller/           ← 运动控制器
 │   │
 │   ├── drivers/                        ← 驱动模块
-│   │   ├── camera_driver/              ← 相机驱动
+│   │   ├── camera_driver/              ← 相机驱动（含 OrbbecSDK_ROS2）
 │   │   ├── imu_driver/                 ← IMU 驱动（reserved）
 │   │   └── lidar_driver/               ← LiDAR 驱动（reserved）
 │   │
@@ -70,9 +78,13 @@ ros2_perception_nav_framework/          ← $WORKSPACE_ROOT
 │
 ├── docs/                               ← 文档
 │   ├── README.md                       ← 文档索引
+│   ├── STATUS.md                       ← 文档状态清单
+│   ├── GIT_WORKFLOW.md                 ← Git 协作规范
+│   ├── CONTRIBUTING.md                 ← 贡献指南
+│   ├── DOCUMENTATION_STANDARDS.md       ← 文档编写规范
 │   ├── system_overview.md              ← 系统架构
 │   ├── docker_guide.md                 ← Docker 指南
-│   └── ...                             ← 10+ 文档
+│   └── ...                             ← 15+ 文档
 │
 ├── data/                               ← 运行时数据（gitignored）
 │   ├── bags/                           ← ROS2 bag 文件
@@ -89,7 +101,21 @@ ros2_perception_nav_framework/          ← $WORKSPACE_ROOT
 └── .gitmodules
 ```
 
-## 2. Package Structure Template
+## 2. Package Naming Convention
+
+> **注意**: 目录名和 package 名可能不同。
+
+| 目录路径 | Package 名 | launch 命令中的名称 |
+|----------|-----------|-------------------|
+| `src/perception/visual_slam/` | `visual_slam` | `ros2 launch visual_slam ...` |
+| `src/perception/nvblox/` | `nvblox_mapping` | `ros2 launch nvblox_mapping ...` |
+| `src/navigation/nav2_bringup/` | `nav2_bringup` | `ros2 launch nav2_bringup ...` |
+| `src/navigation/costmap_bridge/` | `costmap_bridge` | `ros2 launch costmap_bridge ...` |
+| `src/drivers/camera_driver/` | `camera_driver` | `ros2 launch camera_driver ...` |
+
+在 `ros2 launch` 命令中，始终使用 `package.xml` 中声明的 **package 名**，而非目录名。
+
+## 3. Package Structure Template
 
 每个 package 遵循统一结构：
 
@@ -116,10 +142,10 @@ src/<module>/<package_name>/
 └── action/                     ← 自定义动作（仅 interfaces）
 ```
 
-## 3. Naming Conventions
+## 4. Naming Conventions
 
 | 层级 | 规范 | 示例 |
-|---|---|---|
+|------|------|------|
 | Package name | `snake_case` | `visual_slam`, `robot_controller` |
 | Python package | `snake_case` | `nvblox_mapping`, `camera_driver` |
 | Launch file | `<name>_bringup.launch.py` | `visual_slam_bringup.launch.py` |
@@ -128,7 +154,7 @@ src/<module>/<package_name>/
 | Topic | `/module/verb_noun` | `/visual_slam/tracking/odometry` |
 | Frame | `snake_case` | `base_link`, `camera_link` |
 
-## 4. Adding a New Module
+## 5. Adding a New Module
 
 ```bash
 # 1. Create package directory
@@ -145,7 +171,7 @@ touch src/new_module/new_package/resource/new_package
 # 8. Register in launch/system/system_bringup.launch.py
 ```
 
-## 5. Configuration Philosophy
+## 6. Configuration Philosophy
 
 **参数优先级**（从高到低）：
 
@@ -160,9 +186,10 @@ touch src/new_module/new_package/resource/new_package
 - 绝不在 launch 文件中硬编码参数
 - 所有可调参数从 YAML 文件加载
 - 机器人特定参数（尺寸、传感器位姿）在 `config/robot/robot_params.yaml`
-- 算法参数（VSLAM 灵敏度、MPPI 权重）在各自 `config/`
+- 算法参数（VSLAM 灵敏度、MPPI 权重）在各自 `config/` 目录
+- 同一配置文件不应在 `config/` 和 `src/<pkg>/config/` 中重复存放
 
-## 6. Workspace Initialization Flow
+## 7. Workspace Initialization Flow
 
 ```mermaid
 sequenceDiagram

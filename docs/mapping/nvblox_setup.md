@@ -1,165 +1,105 @@
-# Nvblox Setup Guide — Gemini 335L + Isaac ROS Visual SLAM
+---
+status: current
+last_verified: 2026-07-09
+---
 
-## Architecture
+# Nvblox Setup Guide
 
-```
-Host (Jetson Orin NX)                    Docker (isaac_ros_dev-aarch64)
-┌─────────────────────────┐              ┌──────────────────────────────┐
-│ Orbbec Gemini 335L      │   DDS/ROS2   │ Isaac ROS Visual SLAM       │
-│ ├─ Stereo IR (848x480)  │──────────────→│ ├─ cuVSLAM 12.6 (GPU)       │
-│ ├─ Depth (848x480 Y16)  │              │ │ ├─ /tf (map→odom→base)    │
-│ ├─ Color (1280x720)     │  domain 30    │ │ └─ /visual_slam/tracking/*│
-│ ├─ IMU (200Hz)          │              │ │                           │
-│ └─ TF: camera frames    │              │ Nvblox (GPU)                │
-└─────────────────────────┘              │ ├─ TSDF Layer (5cm voxels)  │
-                                         │ ├─ ESDF Slice (2D)          │
-                                         │ ├─ Occupancy Grid           │
-                                         │ └─ Mesh                     │
-                                         └──────────────────────────────┘
-```
+> Nvblox GPU 加速 3D 建图 — 搭建与配置
 
-## Prerequisites
+---
 
-- Jetson Orin NX with JetPack 6.0+ (L4T r36.4)
-- ROS2 Humble (host + Docker)
-- Docker with `nvidia-container-toolkit`
-- Isaac ROS Dev Docker image (`isaac_ros_dev-aarch64:latest`)
-- Orbbec Gemini 335L connected via USB 3.0
+## 1. Overview
 
-## Verified Software Versions
+Nvblox 从深度相机和 VSLAM 位姿重建 3D 场景，输出：
 
-| Component | Version |
-|-----------|---------|
-| isaac_ros_nvblox | 3.2.5 |
-| nvblox_ros | 3.2.5 |
-| isaac_ros_visual_slam | 12.6 (cuVSLAM) |
-| ROS2 | Humble |
-| JetPack | 6.0 (L4T r36.4) |
+- **TSDF (Truncated Signed Distance Field)**: 3D 表面重建
+- **ESDF (Euclidean Signed Distance Field)**: 到最近表面的距离
+- **Occupancy Grid**: Nav2 兼容的占据栅格地图
 
-## Quick Start
-
-### 1. Launch Camera (Host)
+## 2. Prerequisites
 
 ```bash
-export ROS_DOMAIN_ID=30
-source /opt/ros/humble/setup.bash
-source install/setup.bash
+# Ensure these are running first:
+# 1. Camera driver (HOST)
+ros2 topic hz /camera/depth/image_raw      # → ~30 Hz
 
-# Launch with depth enabled (required for Nvblox)
-ros2 launch camera_driver camera.launch.py \
-    enable_point_cloud:=false \
-    enable_colored_point_cloud:=false \
-    log_level:=none
+# 2. Visual SLAM (Docker)
+ros2 run tf2_ros tf2_echo map base_link     # → updating
 ```
 
-### 2. Launch Mapping Pipeline (Docker)
+## 3. Launch
 
 ```bash
-export ROS_DOMAIN_ID=30
-./scripts/run_mapping_docker.sh
+# Standalone Nvblox (VSLAM must be running)
+ros2 launch nvblox_mapping nvblox_bringup.launch.py
+
+# As part of perception stack
+ros2 launch perception perception_bringup.launch.py
+
+# As part of full system
+ros2 launch system system_bringup.launch.py
+
+# Without ESDF (saves GPU memory)
+ros2 launch nvblox_mapping nvblox_bringup.launch.py enable_esdf:=false
 ```
 
-This launches both Visual SLAM and Nvblox in a shared component container.
-
-### 3. Launch Nvblox Only (VSLAM already running)
-
-```bash
-./scripts/run_nvblox_docker.sh
-```
-
-### 4. Launch with Debug Output
-
-```bash
-./scripts/run_mapping_docker.sh --with-vslam --debug
-```
-
-### 5. Visualize in RViz
-
-```bash
-rviz2 -d config/rviz/nvblox.rviz
-```
-
-## GPU Configuration
-
-On Jetson Orin NX, Docker MUST use:
-- `--runtime=nvidia`
-- `--gpus all`
-
-Without these flags, Nvblox will fail with:
-```
-Failed to load library: libcuda.so.1: file too short
-```
-
-## ROS_DOMAIN_ID
-
-The host and Docker must use the same `ROS_DOMAIN_ID`. Default: 30.
-
-Check current: `echo $ROS_DOMAIN_ID`
-Set: `export ROS_DOMAIN_ID=30`
-
-## Key Configuration Files
+## 4. Configuration Files
 
 | File | Purpose |
 |------|---------|
-| `config/nvblox/nvblox_base.yaml` | Core Nvblox parameters |
-| `config/nvblox/nvblox_gemini335l.yaml` | Gemini 335L specialization |
-| `config/nvblox/tsdf.yaml` | TSDF voxel parameters |
-| `config/nvblox/esdf.yaml` | ESDF distance field parameters |
-| `scripts/launch_nvblox.py` | Self-contained Python launcher |
+| `src/perception/nvblox/config/nvblox_base.yaml` | Base parameters (frames, rates, TSDF) |
+| `src/perception/nvblox/config/nvblox_gemini335l.yaml` | Gemini 335L-specific overrides |
+| `config/nvblox/tsdf.yaml` | TSDF standalone params |
+| `config/nvblox/esdf.yaml` | ESDF standalone params |
 
-## Nvblox Parameters Summary
+## 5. Key Parameters
 
-| Parameter | Value | Reason |
-|-----------|-------|--------|
-| voxel_size | 0.05m | Balance detail vs memory on Orin NX |
-| integrate_depth_rate_hz | 30 | Match camera depth rate |
-| update_esdf_rate_hz | 10 | Real-time planning update |
-| esdf_mode | 2d | Nav2 costmap input |
-| mapping_type | static_tsdf | Static environment mapping |
-| max_integration_distance_m | 5.0 | Matches depth sensor range |
-| truncation_distance_vox | 4.0 | 0.2m truncation band |
-| use_color | false | Save GPU memory |
-| use_lidar | false | Not used |
-| global_frame | map | From VSLAM TF |
-| robot_frame | base_link | Robot base |
-| map_clearing_frame_id | camera_link | Camera mount position |
+### TSDF Voxel Size
 
-## Verified Topics
-
-After successful launch, the following topics should be visible:
-
-```bash
-# Nvblox output
-/nvblox_node/tsdf_layer           # TSDF voxel layer
-/nvblox_node/static_esdf_pointcloud  # ESDF 2D slice
-/nvblox_node/mesh                 # 3D mesh
-/nvblox_node/static_map_slice     # Distance map slice
-/nvblox_node/static_occupancy_grid  # Occupancy grid
-/nvblox_node/combined_occupancy_grid # Combined occupancy
-
-# VSLAM output
-/visual_slam/tracking/odometry    # Visual odometry
-/visual_slam/tracking/slam_path   # SLAM trajectory
-/visual_slam/tracking/vo_path     # VIO path
-
-# TF
-/tf                               # Dynamic transforms (VSLAM + camera)
-/tf_static                        # Static transforms (base_link → camera_link)
+```yaml
+# nvblox_base.yaml
+voxel_size: 0.05  # 5cm — balance detail vs memory
 ```
 
-## Troubleshooting
+### Integration Rate
 
-### "Lookup transform failed for frame camera_link"
-This means VSLAM is not running or not yet initialized. Wait for VSLAM to publish `map→odom→base_link` TF.
+```yaml
+integrate_depth_rate_hz: 30   # Full camera rate
+update_esdf_rate_hz: 10       # Real-time Nav2 update
+update_mesh_rate_hz: 5        # 3D visualization
+```
 
-### "Failed to load library libnvblox_ros_lib.so"
-CUDA drivers not accessible. Ensure `--runtime=nvidia --gpus all` in Docker command.
+### ESDF 2D Slice
 
-### "Delta between current and previous frame above threshold"
-Normal at startup. First frames after initialization have timing jitter. Stabilizes within seconds.
+```yaml
+esdf_mode: "2d"
+esdf_slice_height: 0.0        # Ground level
+esdf_slice_min_height: -0.1
+esdf_slice_max_height: 0.3
+```
 
-### No nvblox topics published
-Check:
-1. Camera depth topic: `ros2 topic info /camera/depth/image_raw`
-2. TF tree: `ros2 run tf2_tools view_frames`
-3. GPU access: Nvblox logs should show "Adding Layer" messages
+## 6. Verification
+
+```bash
+# Check Nvblox output
+ros2 topic hz /nvblox_node/map_slice              # → ~5 Hz
+ros2 topic hz /nvblox_node/mesh                   # → ~5 Hz
+ros2 topic hz /nvblox_node/combined_esdf_slice    # → ~5 Hz
+
+# Check map slice content
+ros2 topic echo /nvblox_node/map_slice --once | grep frame_id
+# Expected: frame_id: map
+
+# Verify no CUDA errors
+docker compose logs nvblox 2>&1 | grep -i error
+```
+
+## 7. GPU Memory
+
+| Setting | Memory |
+|---------|--------|
+| 5cm voxels, 100m³ | ~80 MB |
+| 2cm voxels, 100m³ | ~1.2 GB |
+
+Reduce `voxel_size` if GPU memory is exhausted. Monitor with `nvidia-smi`.

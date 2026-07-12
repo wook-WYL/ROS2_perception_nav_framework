@@ -1,3 +1,9 @@
+---
+status: current
+last_verified: 2026-07-09
+verified_against: docker/docker-compose.yml + docker/Dockerfile.base + docker/Dockerfile.dev
+---
+
 # Docker Guide
 
 > Docker 化部署完整指南 — 构建、配置、运行
@@ -15,11 +21,11 @@ graph TB
     subgraph BUILD["Build Pipeline"]
         D1["Dockerfile.base"]
         D2["Dockerfile.dev"]
-        IMG1["ros2_framework:base<br/>~27.3 GB"]
-        IMG2["ros2_framework:dev<br/>+debug tools, ccache"]
+        IMG1["ros2_framework:base<br/>+system deps + ML libs"]
+        IMG2["ros2_framework:dev<br/>+debug tools + ccache"]
     end
 
-    subgraph COMPOSE["docker-compose.yml (7 profiles)"]
+    subgraph COMPOSE["docker-compose.yml (10 profiles)"]
         direction TB
         P_DEV["profile: dev"]
         P_SLAM["profile: slam"]
@@ -27,6 +33,9 @@ graph TB
         P_MAP["profile: mapping"]
         P_NAV["profile: navigation"]
         P_DRV["profile: drivers"]
+        P_DBG["profile: debug"]
+        P_DATA["profile: data"]
+        P_RESEARCH["profile: research"]
         P_ALL["profile: all"]
     end
 
@@ -47,36 +56,26 @@ graph TB
     COMPOSE --> VOLUMES
 ```
 
-## 2. Image Layers
+## 2. Docker 镜像
 
-### Dockerfile.base
+系统直接使用预构建的 `isaac_ros_dev-aarch64:latest` 镜像（~27.3GB），
+其中包含了完整的 Isaac ROS 3.2 包（`isaac_ros_visual_slam`、`isaac_ros_nvblox`、`isaac_ros_nitros` 等）。
 
+```bash
+# 检查镜像是否存在
+docker images | grep isaac_ros_dev-aarch64
+
+# 预期输出:
+# isaac_ros_dev-aarch64:latest   785ebb1dd813   27.3GB
 ```
-FROM nvcr.io/nvidia/isaac/ros:aarch64-ros2_humble (Isaac ROS 3.2)
 
-+ System deps: build-essential, cmake, git-lfs, ccache
-+ Math libs: libceres-dev, libgoogle-glog-dev, libeigen3-dev, nlohmann-json3
-+ Python: numpy, scipy, opencv, jupyter, colcon, rosdep, vcstool
-+ Non-root user: jetson (UID=1000)
-+ Env: ROS_DOMAIN_ID=99, RMW=rmw_fastrtps_cpp
-```
-
-### Dockerfile.dev
-
-```
-FROM ros2_framework:base
-
-+ Debug tools: gdb-multiarch, clang-tidy, valgrind, asan
-+ ROS tools: ros2bag, ros2trace, tracetools
-+ Python: pytest, black, pre-commit, tensorboard
-+ ccache: 10GB, wrapper for C/C++/CUDA compilers
-+ Entrypoint: /entrypoint.sh (sources ROS2 + Isaac ROS + framework overlay)
-```
+> **注意**: 该镜像的默认工作目录为 `/workspaces/isaac_ros-dev`，进入容器后需
+> `cd /workspaces/ros2_framework` 切换到项目目录。
 
 ## 3. docker-compose Services
 
 | Service | Profile | Container Name | Purpose |
-|---|---|---|---|
+|---------|---------|----------------|---------|
 | `robot-shell` | dev, all | `ros2_framework_shell` | Interactive development shell |
 | `visual-slam` | slam, perception, all | `ros2_visual_slam` | Isaac ROS Visual SLAM node |
 | `nvblox` | mapping, perception, all | `ros2_nvblox` | Nvblox 3D reconstruction |
@@ -115,18 +114,19 @@ graph LR
     all -->|"--profile all"| ALL
 ```
 
-## 5. Build Commands
+## 3. Build Commands
+
+本项目不需要额外构建 Docker 镜像。直接使用系统上已有的 `isaac_ros_dev-aarch64:latest` 镜像。
 
 ```bash
-# Build base image (~10 min on Orin)
-docker build -f docker/Dockerfile.base -t ros2_framework:base .
+# 编译项目源码（在容器内）
+cd /workspaces/ros2_framework
+source /opt/ros/humble/setup.bash
+colcon build --base-paths src --symlink-install
 
-# Build dev image
-docker build -f docker/Dockerfile.dev -t ros2_framework:dev .
-
-# Or use make
-make image-base
-make image-dev
+# 或者从 HOST 执行
+make build-clean    # 清理 + 编译
+make build          # 增量编译
 ```
 
 ## 6. Run Commands
@@ -135,8 +135,9 @@ make image-dev
 # Start dev shell (most common)
 make up && make shell
 
-# Start specific module
+# Start specific profile
 docker compose -f docker/docker-compose.yml --profile slam up
+docker compose -f docker/docker-compose.yml --profile perception up
 docker compose -f docker/docker-compose.yml --profile navigation up
 
 # Start everything
@@ -153,13 +154,13 @@ make down
 ## 7. Volume Strategy
 
 | Path (Host) | Path (Container) | Mode | Purpose |
-|---|---|---|---|
+|-------------|-----------------|------|---------|
 | `./` | `/workspaces/ros2_framework` | bind (rw) | Live code — edit on host, build in container |
 | `~/workspaces/isaac_ros-dev` | `/workspaces/isaac_ros-dev` | bind (ro) | Isaac ROS prebuilt workspace |
 | `/tmp/.X11-unix` | `/tmp/.X11-unix` | bind (rw) | X11 for RViz, rqt |
 | `~/.Xauthority` | `/home/jetson/.Xauthority` | bind (ro) | X11 auth |
-| `/dev` | `/dev` | bind (rw) | Camera, sensors |
-| `ros2_framework_ccache` | `.ccache` | volume | Persistent build cache |
+| `/dev` | `/dev` | bind (rw) | Camera, sensors (used by HOST, mounted for consistency) |
+| `ros2_framework_ccache` | `/workspaces/ros2_framework/.ccache` | volume | Persistent build cache |
 | `ros2_framework_bash_history` | `/home/jetson/.bash_history` | volume | Persistent shell history |
 
 ## 8. DDS Configuration
@@ -204,7 +205,7 @@ docker compose exec robot-shell nvidia-smi
 ## 10. Environment Variables
 
 | Variable | Default | Description |
-|---|---|---|
+|----------|---------|-------------|
 | `ROS_DOMAIN_ID` | 99 | DDS partition ID |
 | `RMW_IMPLEMENTATION` | `rmw_fastrtps_cpp` | DDS middleware |
 | `FASTRTPS_DEFAULT_PROFILES_FILE` | (see config) | Fast-DDS XML path |
@@ -212,3 +213,25 @@ docker compose exec robot-shell nvidia-smi
 | `RCUTILS_COLORIZED_OUTPUT` | 1 | Colored console output |
 | `NVIDIA_VISIBLE_DEVICES` | all | GPU visibility |
 | `NVIDIA_DRIVER_CAPABILITIES` | all | GPU capabilities |
+
+## 11. Container Entrypoint Flow
+
+```mermaid
+sequenceDiagram
+    participant D as docker compose up
+    participant E as /entrypoint.sh
+    participant R as ROS2 Environment
+
+    D->>E: Start container
+    E->>E: source /opt/ros/humble/setup.bash
+    E->>E: source /workspaces/isaac_ros-dev/install/setup.bash (if exists)
+    E->>E: source /workspaces/ros2_framework/install/setup.bash (if exists)
+    E->>E: export ROS_DOMAIN_ID=99
+    E->>E: export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+    E->>R: nvidia-smi (GPU check)
+    E->>D: exec "$@" (run container command)
+```
+
+## 12. Docker Compose Service Commands
+
+> **Note**: The docker-compose `visual-slam` and `nvblox` services use abbreviated launch commands for docker-compose orchestration. For manual launch, use the standard `ros2 launch` commands with the correct package names as documented in [navigation/startup_guide.md](navigation/startup_guide.md).

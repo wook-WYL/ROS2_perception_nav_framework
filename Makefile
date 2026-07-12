@@ -33,13 +33,13 @@ shell: ## Enter container bash
 
 # ---- Build -------------------------------------------------------------------
 build: ## Build all packages (RelWithDebInfo)
-	$(DC) exec $(CONTAINER) bash -c "$(WS)/scripts/build_all.sh"
+	$(DC) exec -u root $(CONTAINER) bash -c "$(WS)/scripts/build_all.sh"
 
-build-clean: ## Clean build
-	$(DC) exec $(CONTAINER) bash -c "$(WS)/scripts/build_all.sh --clean"
+build-clean: ## Clean build (removes build/ install/ log/ then rebuilds)
+	$(DC) exec -u root $(CONTAINER) bash -c "rm -rf $(WS)/build $(WS)/install $(WS)/log $(WS)/build_host $(WS)/install_host && $(WS)/scripts/build_all.sh"
 
 build-release: ## Release build
-	$(DC) exec $(CONTAINER) bash -c "$(WS)/scripts/build_all.sh --release"
+	$(DC) exec -u root $(CONTAINER) bash -c "$(WS)/scripts/build_all.sh --release"
 
 build-debug: ## Debug build
 	$(DC) exec $(CONTAINER) bash -c "$(WS)/scripts/build_all.sh --debug"
@@ -60,16 +60,16 @@ image-dev: ## Build dev Docker image
 
 # ---- Launch ------------------------------------------------------------------
 launch-system: ## Launch full system
-	$(DC) exec $(CONTAINER) bash -c "ros2 launch system system_bringup.launch.py"
+	$(DC) exec $(CONTAINER) bash -c "ros2 launch $(WS)/launch/system/system_bringup.launch.py"
 
 launch-perception: ## Launch perception only
-	$(DC) exec $(CONTAINER) bash -c "ros2 launch perception perception_bringup.launch.py"
+	$(DC) exec $(CONTAINER) bash -c "ros2 launch $(WS)/launch/perception/perception_bringup.launch.py"
 
 launch-nav: ## Launch navigation only
-	$(DC) exec $(CONTAINER) bash -c "ros2 launch navigation nav_bringup.launch.py"
+	$(DC) exec $(CONTAINER) bash -c "ros2 launch $(WS)/launch/navigation/nav_bringup.launch.py"
 
-launch-sensors: ## Launch sensor drivers only
-	$(DC) exec $(CONTAINER) bash -c "ros2 launch drivers sensors_bringup.launch.py"
+launch-sensors: ## Launch camera/sensor drivers only
+	$(DC) exec $(CONTAINER) bash -c "ros2 launch $(WS)/launch/drivers/sensors_bringup.launch.py"
 
 # ---- Debug -------------------------------------------------------------------
 rviz: ## Launch RViz2

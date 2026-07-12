@@ -1,119 +1,118 @@
-# Isaac ROS Visual SLAM — Gemini 335L 部署指南
+---
+status: current
+last_verified: 2026-07-09
+translated_from: docs/slam/slam_setup.md
+translated_date: 2026-07-09
+---
 
-## 系统架构
+# Visual SLAM 搭建指南 — Orbbec Gemini 335L（中文版）
+
+> 在 Jetson Orin NX 上搭建 Isaac ROS Visual SLAM 的完整指南
+
+---
+
+## 1. 架构
 
 ```
-主机 (Jetson Orin NX)                     Docker (isaac_ros_dev-aarch64)
+HOST (Jetson Orin NX)                    DOCKER (ros2_framework:dev)
 ┌─────────────────────────┐              ┌──────────────────────────────┐
 │ Orbbec Gemini 335L      │   DDS/ROS2   │ Isaac ROS Visual SLAM        │
 │ ├─ /camera/left_ir      │──────────────→│ ├─ /visual_slam/image_0      │
-│ ├─ /camera/right_ir     │  域ID: 99     │ ├─ /visual_slam/image_1      │
+│ ├─ /camera/right_ir     │  domain 99    │ ├─ /visual_slam/image_1      │
 │ ├─ /camera/accel/sample │              │ ├─ cuVSLAM 12.6 (GPU)        │
-│ ├─ /camera/gyro/sample  │              │ ├─ /visual_slam/tracking/*   │
-│ └─ TF: 相机坐标系        │              │ └─ TF: map→odom→base_link    │
-└─────────────────────────┘              └──────────────────────────────┘
+│ └─ TF: camera frames    │              │ ├─ /visual_slam/tracking/*   │
+└─────────────────────────┘              │ └─ TF: map→odom→base_link    │
+                                         └──────────────────────────────┘
 ```
 
-## 前置条件
+## 2. 前提条件
 
-- Jetson Orin NX + JetPack 6.0+ (L4T r36.4)
-- ROS2 Humble（主机安装）
+- Jetson Orin NX + JetPack 6.0+
+- ROS2 Humble（宿主机）
 - Docker + nvidia-container-toolkit
-- Isaac ROS Dev Docker 镜像 (`isaac_ros_dev-aarch64:latest`)
+- Docker 镜像：`ros2_framework:dev`（本地构建）
 - Orbbec Gemini 335L 通过 USB 3.0 连接
+- `ROS_DOMAIN_ID=99`（在 docker-compose 和 entrypoint 中设置）
 
-## 快速启动
+## 3. 快速开始
 
-### 第一步：启动相机（主机）
+### 步骤 1：启动相机驱动（宿主机）
 
 ```bash
-export ROS_DOMAIN_ID=30
-source /opt/ros/humble/setup.bash
-source ~/workspaces/ros2_perception_nav_framework/install/setup.bash
-
-# 仅启动双目红外（关闭彩色/深度/点云以节省带宽）
+cd /home/jetson/workspaces/ros2_perception_nav_framework
+source install/setup.bash
 ros2 launch camera_driver camera.launch.py \
     enable_color:=false \
     enable_depth:=false \
-    enable_point_cloud:=false \
-    enable_colored_point_cloud:=false \
-    log_level:=none
+    enable_point_cloud:=false
 ```
 
-### 第二步：启动 VSLAM（Docker）
-
+**验证**：
 ```bash
-# 新终端：启动 VSLAM 容器
-docker run --rm -it --name ros2_vslam \
-    --runtime=nvidia --gpus all \
-    --network host --privileged \
-    --ipc host --pid host \
-    -e ROS_DOMAIN_ID=30 \
-    -v /dev:/dev \
-    -v "/home/jetson/workspaces/ros2_perception_nav_framework:/workspaces/ros2_framework:rw" \
-    isaac_ros_dev-aarch64:latest \
-    /bin/bash -c "
-        source /opt/ros/humble/setup.bash
-        python3 /workspaces/ros2_framework/scripts/vslam_bringup.py \
-            --left /camera/left_ir/image_raw \
-            --left-info /camera/left_ir/camera_info \
-            --right /camera/right_ir/image_raw \
-            --right-info /camera/right_ir/camera_info \
-            --base-frame base_link
-    "
+ros2 topic hz /camera/left_ir/image_raw      # → ~30 Hz
+ros2 topic hz /camera/right_ir/image_raw     # → ~30 Hz
+ros2 run tf2_ros tf2_echo base_link camera_link
 ```
 
-### 第三步：验证
+### 步骤 2：启动 Visual SLAM（Docker）
 
 ```bash
-export ROS_DOMAIN_ID=30
+make up && make shell
+ros2 launch visual_slam visual_slam_bringup.launch.py
+```
 
-# 检查里程计
-ros2 topic echo /visual_slam/tracking/odometry
+或指定自定义 Topic 映射：
+```bash
+ros2 launch visual_slam visual_slam_bringup.launch.py \
+    image_topic_left:=/camera/left_ir/image_raw \
+    image_topic_right:=/camera/right_ir/image_raw
+```
 
-# 检查 TF 树
+### 步骤 3：验证
+
+```bash
+ros2 topic echo /visual_slam/tracking/odometry --once
 ros2 run tf2_tools view_frames
-
-# 检查跟踪状态
-ros2 topic echo /visual_slam/status
+ros2 run tf2_ros tf2_echo map base_link
 ```
 
-## VSLAM 相机参数配置
+## 4. VSLAM 相机配置
 
-[gemini335l_params.yaml](../../config/camera/gemini335l_params.yaml) 中关键参数：
-
-| 参数 | 值 | 原因 |
-|---|---|---|
-| enable_left_ir | true | 左目输入 |
-| enable_right_ir | true | 右目输入 |
-| enable_color | false | VSLAM 不需要彩色 |
-| enable_depth | false | VSLAM 不需要深度 |
-| enable_point_cloud | false | 节省 CPU/带宽 |
-| enable_frame_sync | true | 硬件双目同步 |
-| time_domain | global | 系统时钟对齐 |
-| left_ir_width | 848 | 原生红外分辨率 |
-| left_ir_height | 480 | |
-| publish_tf | true | 发布相机传感器坐标系 |
-
-## VSLAM 算法参数
-
-[visual_slam_params.yaml](../../config/slam/visual_slam_params.yaml) 中关键参数：
+[gemini335l_params.yaml](../../config/camera/gemini335l_params.yaml) 关键设置：
 
 | 参数 | 值 | 原因 |
-|---|---|---|
-| rectified_images | true | Gemini 335L 硬件矫正（D=0） |
-| enable_image_denoising | false | Orin NX 上节省 GPU 算力 |
-| enable_imu_fusion | false | IMU 融合待测试 |
-| base_frame | base_link | 符合 REP-105 标准 |
-| image_jitter_threshold_ms | 22.0 | 同步容差 |
-| num_cameras | 2 | 双目配置 |
+|------|---|------|
+| `enable_left_ir` | `true` | 立体左目输入 |
+| `enable_right_ir` | `true` | 立体右目输入 |
+| `enable_color` | `false` | VSLAM 不需要彩色 |
+| `enable_depth` | `false` | VSLAM 不需要深度 |
+| `enable_point_cloud` | `false` | 节省 CPU/带宽 |
+| `enable_frame_sync` | `true` | 硬件立体同步 |
 
-## 已知问题
+## 5. VSLAM 参数
 
-1. **帧间隔警告**：30fps 相机产生约 33ms 帧间隔，超过 22ms 阈值。将 `image_jitter_threshold_ms` 调大至 35.0 可减少日志噪音。
+合并后的 [visual_slam_params.yaml](../../src/perception/visual_slam/config/visual_slam_params.yaml) 关键设置：
 
-2. **ROS_DOMAIN_ID 不匹配**：主机和 Docker 必须使用相同的域 ID（默认 99）。每次启动前执行 `export ROS_DOMAIN_ID=99`。
+| 参数 | 值 | 原因 |
+|------|---|------|
+| `rectified_images` | `true` | Gemini 335L 硬件矫正 |
+| `enable_image_denoising` | `false` | Orin NX GPU 性能 |
+| `enable_imu_fusion` | `false` | IMU 融合待验证 |
+| `base_frame` | `base_link` | REP-105 合规 |
+| `num_cameras` | `2` | 立体对 |
+| `image_jitter_threshold_ms` | `35.0` | 适配 30Hz 相机 |
 
-3. **TF 时序**：静态变换（base_link → camera_link）和动态驱动帧必须同时可用。确保相机配置中 `publish_tf: true`。
+## 6. 已知问题
 
-4. **GPU 访问**：Docker 必须使用 `--runtime=nvidia --gpus all`。没有 GPU，cuVSLAM 无法初始化。
+1. **帧同步抖动**：30Hz 相机约 33ms 间隔，`image_jitter_threshold_ms: 35.0` 已放宽。
+2. **ROS_DOMAIN_ID 不匹配**：宿主机与 Docker 必须一致，默认 **99**。
+3. **GPU 访问**：Docker 需要 `--gpus all`，容器内用 `nvidia-smi` 验证。
+4. **Topic 名称不匹配**：需指定 `image_topic_left:=/camera/left_ir/image_raw`（非 RealSense 风格）。
+
+## 7. 验证检查清单
+
+- [ ] `ros2 topic hz /camera/left_ir/image_raw` → ~30 Hz
+- [ ] `ros2 run tf2_ros tf2_echo base_link camera_link` → 成功
+- [ ] `ros2 node info /visual_slam_node` → 运行中
+- [ ] `ros2 topic hz /visual_slam/tracking/odometry` → ~30 Hz
+- [ ] `ros2 run tf2_ros tf2_echo map base_link` → 成功

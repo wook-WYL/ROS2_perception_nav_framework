@@ -19,8 +19,9 @@ def _find_project_launch_dir():
         if os.path.isfile(candidate):
             return os.path.dirname(candidate)
         d = os.path.dirname(d)
-    # Fallback: Docker standard location
-    return "/workspaces/ros2_framework/launch/navigation"
+    # Fallback: try ROS2 workspace environment variable, then Docker standard path
+    ws = os.environ.get("ISAAC_ROS_WS", "/workspaces/ros2_framework")
+    return os.path.join(ws, "launch", "navigation")
 
 
 _PROJECT_NAV_DIR = _find_project_launch_dir()

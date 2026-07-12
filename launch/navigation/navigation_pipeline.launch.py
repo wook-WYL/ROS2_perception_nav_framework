@@ -58,7 +58,7 @@ def generate_launch_description():
         DeclareLaunchArgument("enable_costmap_bridge", default_value="true"),
         DeclareLaunchArgument("enable_depth_scan", default_value="false"),
         DeclareLaunchArgument("enable_nav2", default_value="true"),
-        DeclareLaunchArgument("enable_control", default_value="true"),
+        DeclareLaunchArgument("enable_control", default_value="false"),
         # If not overridden, use the workspace-discovered default path.
         DeclareLaunchArgument("params_file", default_value=_NAV2_PARAMS),
     ]
@@ -77,7 +77,7 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(costmap_bridge_launch),
         condition=IfCondition(enable_costmap_bridge),
         launch_arguments={
-            "nvblox_map_topic": "/nvblox_node/map_slice",
+            "nvblox_map_topic": "/nvblox_node/static_map_slice",
             "output_map_topic": "/map",
             "enable_depth_scan": enable_depth_scan,
         }.items(),

@@ -1,6 +1,15 @@
 # ============================================================================
-# Isaac ROS Visual SLAM Parameters
-# Stereo VIO with optional loop closure
+# Isaac ROS Visual SLAM Parameters — Gemini 335L (MERGED — 2026-07-09)
+#
+# Merged from:
+#   - src/perception/visual_slam/config/visual_slam_params.yaml (launch reference)
+#   - config/slam/visual_slam_params.yaml (Gemini 335L-specific tuning)
+#
+# Key specs:
+#   - Resolution: 848×480 @ 30fps (IR stereo)
+#   - Baseline: ~95mm
+#   - Encoding: mono8 (HW-rectified — D matrix all zeros)
+#   - IMU: 200Hz accel + gyro
 # ============================================================================
 /**:
   ros__parameters:
@@ -10,20 +19,44 @@
     input_image_height: 480
     image_sync_timeout: 0.05               # seconds
 
+    # -- Stereo input (Gemini 335L) -------------------------------------------
+    rectified_images: true                 # Gemini 335L HW-rectified
+    enable_image_denoising: false          # GPU performance on Orin NX
+    num_cameras: 2                         # Stereo pair
+    camera_optical_frames:
+      - "camera_left_ir_optical_frame"
+      - "camera_right_ir_optical_frame"
+
+    # -- Image masks (crop margins, pixels) -----------------------------------
+    img_mask_bottom: 0
+    img_mask_left: 0
+    img_mask_right: 0
+    img_mask_top: 0
+
     # -- IMU ------------------------------------------------------------------
     enable_imu: true
     imu_correction: true                   # Gravity alignment
     enable_imu_pose_estimate: false
     imu_rate_hz: 200.0
+    enable_imu_fusion: false               # Disabled until stereo validation complete
+    gyro_noise_density: 0.000244
+    gyro_random_walk: 0.000019393
+    accel_noise_density: 0.001862
+    accel_random_walk: 0.003
+    calibration_frequency: 200.0
+    imu_frame: "camera_gyro_optical_frame"
 
     # -- VIO ------------------------------------------------------------------
-    enable_realsense_ground_truth: false
     enable_debug_mode: false
-    enable_localization_n_mapping: true
-    enable_observations_view: false
+    enable_localization_n_mapping: false   # VIO only (match verified working config)
+    enable_ground_constraint_in_odometry: false
+    enable_ground_constraint_in_slam: false
+    path_max_size: 1024
+
+    # -- Visualization ---------------------------------------------------------
+    enable_slam_visualization: false       # Disabled for production
     enable_landmarks_view: false
-    enable_slam_visualization: false
-    enable_image_denoising: false
+    enable_observations_view: false
 
     # -- Performance tuning (Orin NX) -----------------------------------------
     num_gpus: 1
@@ -36,6 +69,9 @@
     denoise_input_images: false
     force_update_localization: false
 
+    # -- Sync ------------------------------------------------------------------
+    image_jitter_threshold_ms: 70.0        # ~2x 30Hz interval for sync tolerance
+
     # -- Map saving/loading ---------------------------------------------------
     map_frame: "map"
     odom_frame: "odom"
@@ -47,4 +83,5 @@
     load_map_on_startup: false
 
     # -- Verbosity ------------------------------------------------------------
-    verbosity: 1  # 0=ERROR, 1=WARN, 2=INFO, 3=DEBUG
+    verbosity: 1                           # 0=ERROR, 1=WARN, 2=INFO, 3=DEBUG
+    diagnostic_period: 1.0

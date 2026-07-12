@@ -5,6 +5,12 @@
 # ============================================================================
 set -e
 
+# --- Clear HOST environment to avoid path pollution -------------------------
+# HOST AMENT/COLCON/PYTHON/LD paths point to /home/jetson/...
+# but Docker uses /workspaces/ros2_framework. Mixing both breaks everything.
+unset AMENT_PREFIX_PATH COLCON_PREFIX_PATH PYTHONPATH
+unset LD_LIBRARY_PATH CMAKE_PREFIX_PATH
+
 # --- Source ROS2 base -------------------------------------------------------
 if [ -f /opt/ros/humble/setup.bash ]; then
     source /opt/ros/humble/setup.bash

@@ -41,7 +41,7 @@ def generate_launch_description():
 
     args = [
         DeclareLaunchArgument("nvblox_map_topic",
-                              default_value="/nvblox_node/map_slice"),
+                              default_value="/nvblox_node/static_map_slice"),
         DeclareLaunchArgument("output_map_topic", default_value="/map"),
         DeclareLaunchArgument("enable_depth_scan", default_value="false"),
     ]

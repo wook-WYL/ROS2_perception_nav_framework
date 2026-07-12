@@ -6,7 +6,7 @@ Supports stereo VIO + loop closure + odometry output.
 """
 from launch import LaunchDescription
 from launch.actions import (
-    DeclareLaunchArgument, LogInfo, OpaqueFunction, SetParameter
+    DeclareLaunchArgument, LogInfo, OpaqueFunction
 )
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, ComposableNodeContainer
@@ -37,6 +37,8 @@ def launch_setup(context, *args, **kwargs):
         remappings=[
             ("/visual_slam/image_0", image_topic_left),
             ("/visual_slam/image_1", image_topic_right),
+            ("/visual_slam/camera_info_0", "/camera/left_ir/camera_info"),
+            ("/visual_slam/camera_info_1", "/camera/right_ir/camera_info"),
             ("/visual_slam/imu", imu_topic),
             ("/tf", "/tf"),
         ],
@@ -60,9 +62,9 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("use_sim_time", default_value="false"),
         DeclareLaunchArgument("enable_loop_closure", default_value="true"),
         DeclareLaunchArgument("image_topic_left",
-                              default_value="/camera/infra1/image_rect_raw"),
+                              default_value="/camera/left_ir/image_raw"),
         DeclareLaunchArgument("image_topic_right",
-                              default_value="/camera/infra2/image_rect_raw"),
+                              default_value="/camera/right_ir/image_raw"),
         DeclareLaunchArgument("imu_topic",
                               default_value="/camera/accel/sample"),
     ]

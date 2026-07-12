@@ -1,6 +1,14 @@
-# 系统架构总览
+---
+status: current
+last_verified: 2026-07-09
+verified_against: launch/system/system_bringup.launch.py + launch/navigation/navigation_pipeline.launch.py
+translated_from: docs/system_overview.md
+translated_date: 2026-07-09
+---
 
-> 科研机器人感知导航系统 — 完整架构文档（中文版）
+# 系统概览
+
+> 科研机器人感知导航系统 — 完整架构文档
 
 ---
 
@@ -9,46 +17,36 @@
 ```mermaid
 graph TB
     subgraph HARDWARE["🖥️ 硬件层"]
-        JETSON["Jetson Orin NX<br/>2048 CUDA 核心<br/>16GB 内存<br/>ARM aarch64"]
-        RS["RealSense D455<br/>RGB-D 双目 + IMU"]
-        MOTORS["电机驱动<br/>差速底盘"]
+        JETSON["Jetson Orin NX<br/>2048 CUDA cores<br/>16GB RAM<br/>ARM aarch64"]
+        GEMINI["Orbbec Gemini 335L<br/>立体 IR + 深度 + RGB + IMU"]
+        MOTORS["电机驱动<br/>差速驱动"]
     end
 
-    subgraph DOCKER["🐳 Docker 运行环境"]
+    subgraph DOCKER["🐳 Docker 运行时"]
         subgraph CONTAINERS["服务容器"]
             direction LR
             C1["robot-shell<br/>开发入口"]
-            C2["sensors<br/>相机驱动"]
-            C3["visual-slam<br/>VIO + 回环检测"]
-            C4["nvblox<br/>TSDF/ESDF"]
-            C5["nav2<br/>导航栈"]
-            C6["rviz<br/>可视化"]
+            C2["visual-slam<br/>VIO + 回环"]
+            C3["nvblox<br/>TSDF/ESDF"]
+            C4["nav2<br/>导航栈"]
+            C5["rviz<br/>可视化"]
         end
 
-        DDS["DDS 发现<br/>UDP / ROS_DOMAIN_ID"]
+        DDS["DDS 发现<br/>UDP / ROS_DOMAIN_ID=99"]
         HOSTNET["host 网络模式"]
     end
 
     subgraph ROS["🤖 ROS2 层"]
-        DRIVERS["驱动层<br/>camera_driver"]
+        DRIVERS["驱动层<br/>orbbec_camera (HOST)"]
         PERCEPTION["感知层<br/>visual_slam / nvblox_mapping"]
-        NAVIGATION["导航层<br/>nav2_bringup"]
+        NAVIGATION["导航层<br/>costmap_bridge + nav2_bringup"]
         CONTROL["控制层<br/>robot_controller"]
         TOOLS["工具层<br/>system_monitor / data_recorder"]
         INTERFACES["接口层<br/>robot_msgs"]
     end
 
-    subgraph APPS["🎯 应用层"]
-        SLAM_APP["视觉 SLAM"]
-        MAPPING["3D 建图"]
-        NAV_APP["自主导航"]
-        EXPLORE["自主探索"]
-        RESEARCH["强化学习 / 地形分析"]
-    end
-
     HARDWARE --> DOCKER
     DOCKER --> ROS
-    ROS --> APPS
     INTERFACES -.-> DRIVERS
     INTERFACES -.-> PERCEPTION
     INTERFACES -.-> NAVIGATION
@@ -58,135 +56,160 @@ graph TB
 
 ## 2. 模块说明
 
-### 2.1 驱动层 (`src/drivers/`)
+### 2.1 相机驱动 (HOST — `src/drivers/camera_driver/`)
 
-| 包名 | 状态 | 说明 |
-|---|---|---|
-| `camera_driver` | 已激活 | RealSense D435/D455 封装 — RGB、深度、IR 双目、IMU |
-| `imu_driver` | 预留 | 外部 IMU（BNO055、ICM-20948） |
-| `lidar_driver` | 预留 | 2D/3D LiDAR（RPLIDAR、Ouster） |
+| 属性 | 值 |
+|----------|-------|
+| 相机 | **Orbbec Gemini 335L** |
+| 接口 | USB 3.0 Type-C |
+| 驱动 | `orbbec_camera_node` (运行在 **HOST** 上, 不在 Docker 中) |
+| 分辨率 | IR: 848×480 @ 30fps, Depth: 640×400 @ 30fps |
 
-**输出接口**:
-- 发布 `/camera/color/image_raw`、`/camera/depth/image_rect_raw`、`/camera/depth/color/points`、`/camera/infra1/image_rect_raw`、`/camera/infra2/image_rect_raw`、`/camera/accel/sample`
-- 发布 TF：`base_link` → `camera_link` → `camera_*_frame`
+**发布的 Topic**:
+- `/camera/left_ir/image_raw` + `/camera/left_ir/camera_info` — VSLAM 左目输入
+- `/camera/right_ir/image_raw` + `/camera/right_ir/camera_info` — VSLAM 右目输入
+- `/camera/depth/image_raw` + `/camera/depth/camera_info` — Nvblox 深度输入
+- `/camera/depth/points` — Nav2 local costmap 点云输入
+- `/camera/color/image_raw` — 彩色图像 (可选)
+- `/camera/accel/sample` — IMU 加速度计
+- TF: `base_link` → `camera_link` (static, x=0.15, z=0.35)
 
-### 2.2 感知层 (`src/perception/`)
+### 2.2 感知层 (`src/perception/`) — Docker
 
-| 包名 | 状态 | GPU | 说明 |
-|---|---|---|---|
-| `visual_slam` | 已激活 | 是 | Isaac ROS Visual SLAM — 双目 VIO + 回环检测，发布 `/visual_slam/tracking/odometry` + TF |
-| `nvblox_mapping` | 已激活 | 是 | GPU TSDF/ESDF 重建，发布 `/nvblox_node/map_slice` 供 Nav2 使用 |
-| `object_detection` | 预留 | 是 | YOLO/DetectNet 目标检测 |
-| `sensor_fusion` | 预留 | 部分 | 多传感器卡尔曼滤波融合 |
+| 包 | 状态 | GPU | 描述 |
+|---------|--------|-----|-------------|
+| `visual_slam` | **稳定** | 是 | Isaac ROS Visual SLAM 封装 — 立体 VIO + 回环检测 |
+| `nvblox_mapping` | **稳定** | 是 | Nvblox TSDF/ESDF 3D 重建 |
+| `object_detection` | 预留 | 是 | YOLO/DetectNet (未来) |
+| `sensor_fusion` | 预留 | 部分 | 多传感器卡尔曼滤波 (未来) |
 
 **数据流**:
 ```
-相机图像 + IMU → visual_slam → TF (map→odom→base_link)
-                                odom (nav_msgs/Odometry)
-深度图 + 相机内参 + TF → nvblox → TSDF 网格
-                                    ESDF 切片 → Nav2 costmap
+相机 IR 立体 → visual_slam → TF (map→odom→base_link) + /visual_slam/tracking/odometry
+相机深度 + TF → nvblox_mapping → /nvblox_node/map_slice (OccupancyGrid)
 ```
 
-### 2.3 导航层 (`src/navigation/`)
+### 2.3 导航层 (`src/navigation/`) — Docker
 
-| 包名 | 状态 | 说明 |
-|---|---|---|
-| `nav2_bringup` | 已激活 | Nav2 导航栈配置 — MPPI 控制器、Smac 规划器（可选）、SLAM Toolbox |
-| `path_planning` | 预留 | 自定义全局/局部规划器、强化学习路径规划 |
+| 包 | 状态 | 描述 |
+|---------|--------|-------------|
+| `nav2_bringup` | **稳定** | Nav2 栈配置 — MPPI 控制器, Smac 规划器 |
+| `costmap_bridge` | **稳定** | Nvblox 地图 QoS 中继 + 可选的 depth→scan |
+| `path_planning` | 预留 | 自定义规划器, 基于 RL 的规划 (未来) |
 
-**规划器**: Navfn（默认）或 Smac Hybrid-A\*（研究模式）
-**控制器**: MPPI（模型预测路径积分）— GPU 友好、基于采样
-**定位**: SLAM Toolbox（建图模式）或 AMCL（已知地图定位模式）
+**规划器**: Smac Hybrid-A\* (REEDS_SHEPP 运动模型)
+**控制器**: MPPI (Model Predictive Path Integral) — GPU 友好, 基于采样
+**定位**: Visual SLAM 里程计 (默认) 或 AMCL (使用已知地图)
 
-### 2.4 控制层 (`src/control/`)
+### 2.4 控制层 (`src/control/`) — Docker
 
-| 包名 | 状态 | 说明 |
-|---|---|---|
-| `robot_controller` | 已激活 | `/cmd_vel` → 电机 PWM/CAN，发布 `/odom`（轮式），看门狗急停 |
+| 包 | 状态 | 描述 |
+|---------|--------|-------------|
+| `robot_controller` | **活跃** (stub) | `/cmd_vel` → 电机 PWM/CAN, 看门狗急停 |
 
-### 2.5 工具层 (`src/tools/`)
+当前实现订阅 `/cmd_vel` 和 `/odom`。电机指令转换 (PWM/CAN) 标记为 TODO。
 
-| 包名 | 状态 | 说明 |
-|---|---|---|
-| `system_monitor` | 已激活 | 以 1Hz 发布 `robot_msgs/RobotStatus` — GPU 温度、电池电量、错误码 |
-| `data_recorder` | 已激活 | 可配置的 ROS2 bag 录制，支持触发条件 |
+### 2.5 工具层 (`src/tools/`) — Docker
 
-### 2.6 接口层 (`src/interfaces/`)
+| 包 | 状态 | 描述 |
+|---------|--------|-------------|
+| `system_monitor` | **活跃** (stub) | 以 1 Hz 发布 `robot_msgs/RobotStatus` |
+| `data_recorder` | **活跃** (stub) | 可配置的 ROS2 bag 录制 (委托给 CLI) |
 
-| 包名 | 说明 |
-|---|---|
-| `robot_msgs` | 4 个消息 + 1 个服务 + 1 个动作 — 所有模块单向依赖 |
+### 2.6 接口 (`src/interfaces/`)
+
+| 包 | 描述 |
+|---------|-------------|
+| `robot_msgs` | 4 个消息 + 1 个服务 + 1 个动作 — 所有模块均依赖此包 |
 
 **自定义消息**:
-- `RobotStatus.msg` — 健康状态：运行状态、电池、GPU 温度、错误标志
-- `TaskCommand.msg` — 高层任务：导航、探索、巡逻、返航
-- `PerceptionOutput.msg` — 感知聚合输出：检测物体、自由空间、地形信息
-- `TerrainInfo.msg` — 可通行性地图、地形分类
-
-**服务**: `SetMode.srv` — 切换运行模式
-**动作**: `ExploreTask.action` — 自主探索任务，含进度反馈
+- `RobotStatus.msg` — 健康状态: state, battery, GPU temp, error flags
+- `TaskCommand.msg` — 高层任务: NAVIGATE, EXPLORE, PATROL, DOCK
+- `PerceptionOutput.msg` — 聚合输出: detected objects, free space, terrain
+- `TerrainInfo.msg` — 可通行性地图, 地形分类
 
 ## 3. 通信架构
 
 ```mermaid
 graph LR
-    subgraph Sensors["传感器"]
-        CAM["/camera/*"]
-        IMU["/camera/accel/sample"]
+    subgraph HOST["HOST"]
+        CAM["Orbbec Gemini 335L<br/>orbbec_camera_node"]
     end
 
-    subgraph SLAM["视觉 SLAM"]
-        VIO["VIO 管线"]
-        LOOP["回环检测"]
+    subgraph DOCKER["Docker (ros2_framework:dev)"]
+        subgraph SLAM["Visual SLAM"]
+            VIO["VIO 流水线"]
+        end
+
+        subgraph NVBLOX["Nvblox"]
+            TSDF["TSDF 构建器"]
+        end
+
+        subgraph NAV2["Nav2 栈"]
+            COSTMAP["2D 代价地图"]
+            PLANNER["全局规划器"]
+            MPPI["MPPI 控制器"]
+        end
+
+        subgraph CTRL["控制"]
+            MOTOR["电机驱动"]
+        end
+
+        BRIDGE["costmap_bridge"]
     end
 
-    subgraph NVBLOX["Nvblox"]
-        TSDF["TSDF 构建"]
-        ESDF["ESDF 构建"]
-    end
-
-    subgraph NAV2["Nav2 栈"]
-        COSTMAP["Costmap 2D"]
-        PLANNER["全局规划器"]
-        MPPI["MPPI 控制器"]
-    end
-
-    subgraph CTRL["控制"]
-        MOTOR["电机驱动"]
-    end
-
-    CAM -->|"image_rect"| VIO
-    IMU -->|"accel"| VIO
+    CAM -->|"/camera/left_ir + /camera/right_ir"| VIO
+    CAM -->|"/camera/depth/image_raw"| TSDF
     VIO -->|"/tf"| TSDF
     VIO -->|"/tf"| COSTMAP
-    CAM -->|"depth + camera_info"| TSDF
-    TSDF -->|"ESDF 切片"| ESDF
-    ESDF -->|"/nvblox_node/map_slice"| COSTMAP
-    COSTMAP -->|"costmap"| PLANNER
+    VIO -->|"/visual_slam/tracking/odometry"| NAV2
+    TSDF -->|"/nvblox_node/map_slice"| BRIDGE
+    BRIDGE -->|"/map (TRANSIENT_LOCAL)"| COSTMAP
+    CAM -->|"/camera/depth/points"| COSTMAP
+    COSTMAP --> PLANNER
     PLANNER -->|"/plan"| MPPI
     MPPI -->|"/cmd_vel"| MOTOR
-    VIO -->|"/visual_slam/tracking/odometry"| COSTMAP
 ```
 
-## 4. 核心设计决策
+## 4. 关键设计决策
 
 | 决策 | 理由 |
-|---|---|
-| Monorepo（非多仓库） | 单一真相源、跨模块原子提交 |
-| 自定义 `robot_msgs` 接口包 | 解耦模块 — 模块间无直接依赖 |
-| 参数在 `config/` 而非 `share/` | 不受 colcon 编译产物影响、便于版本控制 |
-| 三级 launch（系统→模块→组件） | 任一组件可独立启动调试 |
-| Docker host 网络 + UDP DDS | 无 NAT 开销、通过 DDS 跨容器自动发现 |
-| SHM 传输禁用 | Docker 容器无法轻易共享 `/dev/shm` |
-| ccache + CUDA 编译加速 | 增量编译：Orin NX 上从 5 分钟降至 30 秒 |
-| Python 负责编排、C++ 负责计算 | Python: launch/监控/录制；C++: 感知管线/控制器 |
+|----------|-----------|
+| 相机驱动在 HOST 上运行 | 需要 USB 访问; Docker USB 透传不可靠 |
+| 感知 + 导航在 Docker 中 | Isaac ROS GPU 库已打包在 Docker 镜像中 |
+| 单体仓库 (非多仓库) | 单一事实来源, 跨模块原子提交 |
+| 自定义 `robot_msgs` 接口包 | 解耦模块 — 没有模块直接依赖另一个模块 |
+| 参数放在 `config/` 而非 `share/` | 不受 colcon 构建产物影响, 易于版本控制 |
+| 三级 launch (system→module→component) | 任何组件均可独立启动以进行调试 |
+| Docker host 网络 + UDP DDS | 无 NAT 开销, 容器通过 DDS 互相发现 |
+| SHM 传输已禁用 | Docker 容器不轻易共享 `/dev/shm` |
+| ccache 配合 CUDA 编译器封装 | 增量构建: 在 Orin NX 上从 5 分钟降至 30 秒 |
 
-## 5. 未来扩展方向
+## 5. 模块状态汇总
 
-| 模块 | 路径 | 集成方式 |
-|---|---|---|
-| Isaac Sim | `src/simulation/isaac_sim_bridge/` | 用仿真 Topic 替代真实传感器 |
-| 强化学习 | `src/navigation/path_planning/` | Nav2 自定义规划器插件 |
-| 机械臂 | `src/control/arm_controller/` | MoveIt2 + 自定义手臂接口 |
-| 地形分析 | `src/perception/sensor_fusion/` | 高程图 + 可通行性评估 |
-| 多传感器融合 | `src/perception/sensor_fusion/` | LiDAR + 相机 + IMU EKF/UKF |
+| 模块 | 状态 | GPU | 运行位置 |
+|--------|--------|-----|-------------|
+| camera_driver | **稳定** | 否 | HOST |
+| visual_slam | **稳定** | 是 | Docker |
+| nvblox_mapping | **稳定** | 是 | Docker |
+| nav2_bringup | **稳定** | 否 | Docker |
+| costmap_bridge | **稳定** | 否 | Docker |
+| robot_controller | **Stub** | 否 | Docker |
+| system_monitor | **Stub** | 否 | Docker |
+| data_recorder | **Stub** | 否 | Docker |
+| object_detection | 预留 | — | — |
+| sensor_fusion | 预留 | — | — |
+| path_planning | 预留 | — | — |
+| imu_driver | 预留 | — | — |
+| lidar_driver | 预留 | — | — |
+| isaac_sim_bridge | 预留 | — | — |
+
+## 6. 未来扩展路径
+
+| 模块 | 路径 | 集成点 |
+|--------|------|-------------------|
+| Isaac Sim | `src/simulation/isaac_sim_bridge/` | 用仿真 Topic 替代硬件传感器 |
+| 强化学习 | `src/navigation/path_planning/` | Nav2 中的自定义规划器插件 |
+| 机械臂 | `src/control/arm_controller/` | MoveIt2 + 自定义机械臂接口 |
+| 地形分析 | `src/perception/sensor_fusion/` | 高程建图 + 可通行性分析 |
+| 多传感器融合 | `src/perception/sensor_fusion/` | EKF/UKF 用于 LiDAR + 相机 + IMU |

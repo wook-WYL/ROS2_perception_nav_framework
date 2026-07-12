@@ -1,81 +1,53 @@
-# VSLAM Topic Flow — Gemini 335L to Isaac ROS Visual SLAM
+---
+status: current
+last_verified: 2026-07-09
+verified_against: config/camera/gemini335l_params.yaml + src/perception/visual_slam/launch/visual_slam_bringup.launch.py
+---
 
-## Input Topics (Camera → VSLAM)
+# SLAM Topic Reference
 
-| Gemini 335L Topic | Type | VSLAM Topic | Notes |
-|---|---|---|---|
-| `/camera/left_ir/image_raw` | `sensor_msgs/Image` (mono8, 848×480) | `/visual_slam/image_0` | HW-rectified, D=0 |
-| `/camera/left_ir/camera_info` | `sensor_msgs/CameraInfo` | `/visual_slam/camera_info_0` | plumb_bob, fx=414.15 |
-| `/camera/right_ir/image_raw` | `sensor_msgs/Image` (mono8, 848×480) | `/visual_slam/image_1` | HW-rectified, D=0 |
-| `/camera/right_ir/camera_info` | `sensor_msgs/CameraInfo` | `/visual_slam/camera_info_1` | P[3]=-39.41 |
+> Visual SLAM 相关的所有 Topic 列表
 
-## Output Topics (VSLAM → System)
+---
 
-| Topic | Type | Rate | Description |
-|---|---|---|---|
-| `/visual_slam/tracking/odometry` | `nav_msgs/Odometry` | 30 Hz | Stereo VIO pose + velocity |
-| `/visual_slam/tracking/vo_pose` | `geometry_msgs/PoseStamped` | 30 Hz | Raw visual odometry pose |
-| `/visual_slam/tracking/vo_pose_covariance` | `geometry_msgs/PoseWithCovarianceStamped` | 30 Hz | VO pose with covariance |
-| `/visual_slam/tracking/vo_path` | `nav_msgs/Path` | ~2 Hz | VO trajectory |
-| `/visual_slam/tracking/slam_path` | `nav_msgs/Path` | ~2 Hz | SLAM trajectory (if localization enabled) |
-| `/visual_slam/status` | `isaac_ros_visual_slam_interfaces/VisualSlamStatus` | On change | Tracking state |
-| `/visual_slam/initial_pose` | `geometry_msgs/PoseWithCovarianceStamped` | — | Input: set initial pose |
+## Input Topics (Subscribed by VSLAM)
 
-## Visualization Topics
+| Topic | Type | Rate | Source |
+|-------|------|------|--------|
+| `/camera/left_ir/image_raw` | `sensor_msgs/Image` | 30 Hz | orbbec_camera (HOST) |
+| `/camera/left_ir/camera_info` | `sensor_msgs/CameraInfo` | latch | orbbec_camera (HOST) |
+| `/camera/right_ir/image_raw` | `sensor_msgs/Image` | 30 Hz | orbbec_camera (HOST) |
+| `/camera/right_ir/camera_info` | `sensor_msgs/CameraInfo` | latch | orbbec_camera (HOST) |
+| `/camera/accel/sample` | `sensor_msgs/Imu` | 200 Hz | orbbec_camera (HOST, optional) |
 
-| Topic | Type | Description |
-|---|---|---|
-| `/visual_slam/vis/landmarks_cloud` | `sensor_msgs/PointCloud2` | 3D landmarks |
-| `/visual_slam/vis/observations_cloud` | `sensor_msgs/PointCloud2` | Feature observations |
-| `/visual_slam/vis/gravity` | `visualization_msgs/Marker` | Gravity vector |
-| `/visual_slam/vis/velocity` | `visualization_msgs/Marker` | Velocity vector |
-| `/visual_slam/vis/slam_odometry` | `nav_msgs/Odometry` | Odometry for RViz |
-| `/visual_slam/vis/pose_graph_nodes` | `visualization_msgs/MarkerArray` | Pose graph |
-| `/visual_slam/vis/pose_graph_edges` | `visualization_msgs/MarkerArray` | Pose graph edges |
-| `/visual_slam/vis/localizer` | `visualization_msgs/Marker` | Localizer status |
+> **Note**: These topic names are for Orbbec Gemini 335L. The `visual_slam_bringup.launch.py` remaps `/visual_slam/image_0`, `/visual_slam/image_1`, and `/visual_slam/imu` to the actual camera topics.
 
-## TF Transforms Published by VSLAM
+## Output Topics (Published by VSLAM)
+
+| Topic | Type | Rate | Consumer |
+|-------|------|------|----------|
+| `/visual_slam/tracking/odometry` | `nav_msgs/Odometry` | ~30 Hz | Nav2, Nvblox, TF |
+| `/visual_slam/tracking/vo_pose` | `geometry_msgs/PoseStamped` | ~30 Hz | RViz, recording |
+| `/tf` | `tf2_msgs/TFMessage` | ~30 Hz | ALL modules |
+| `/tf_static` | `tf2_msgs/TFMessage` | latch | ALL modules |
+
+## TF Transforms
 
 | Transform | Rate | Description |
-|---|---|---|
-| `map → odom` | 30 Hz | World to odom (identity at start, updated on loop closure) |
-| `odom → base_link` | 30 Hz | Continuous VIO pose estimate |
+|-----------|------|-------------|
+| `map` → `odom` | ~1 Hz | Loop closure correction (jumps) |
+| `odom` → `base_link` | ~30 Hz | VIO pose (smooth) |
 
-## Camera Info Details
+## Verification Commands
 
-### Left IR CameraInfo
+```bash
+# Check all SLAM topics
+ros2 topic list | grep visual_slam
+
+# Verify input
+ros2 topic hz /camera/left_ir/image_raw
+
+# Verify output
+ros2 topic hz /visual_slam/tracking/odometry
+ros2 topic echo /visual_slam/tracking/odometry --once
 ```
-frame_id: camera_left_ir_optical_frame
-width: 848, height: 480
-distortion_model: plumb_bob (D = all zeros — HW-rectified)
-K: [414.15, 0, 420.69, 0, 414.15, 237.68, 0, 0, 1]
-R: identity (already rectified)
-P: [414.15, 0, 420.69, 0, 0, 414.15, 237.68, 0, 0, 0, 1, 0]
-```
-
-### Right IR CameraInfo
-```
-frame_id: camera_right_ir_optical_frame
-width: 848, height: 480
-distortion_model: plumb_bob (D = all zeros — HW-rectified)
-K: [414.15, 0, 420.69, 0, 414.15, 237.68, 0, 0, 1]
-R: identity (already rectified)
-P: [414.15, 0, 420.69, -39.41, 0, 414.15, 237.68, 0, 0, 0, 1, 0]
-```
-
-### Stereo Baseline
-```
-Baseline = |P_right[3]| / K[0] = 39.41 / 414.15 = 0.0952 m = 95.2 mm
-TF: camera_left_ir_frame → camera_right_ir_frame: y = -0.0951547 m
-```
-
-## Image Encoding
-
-Gemini 335L IR streams publish `mono8` encoding at 848×480 @ 30 fps.
-Isaac ROS Visual SLAM accepts `mono8` directly (verified compatible).
-
-## Nitros Transport
-
-Isaac ROS Visual SLAM uses Nitros (GPU-accelerated image transport).
-Topics `/camera/left_ir/image_raw/nitros` and `/camera/right_ir/image_raw/nitros`
-are automatically created by Nitros subscribers for zero-copy GPU transfer.

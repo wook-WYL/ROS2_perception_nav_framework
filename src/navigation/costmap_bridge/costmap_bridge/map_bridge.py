@@ -16,7 +16,7 @@ class MapBridge(Node):
         super().__init__("map_bridge")
 
         # -- Parameters ---------------------------------------------------------
-        self.declare_parameter("input_topic", "/nvblox_node/map_slice")
+        self.declare_parameter("input_topic", "/nvblox_node/static_occupancy_grid")
         self.declare_parameter("output_topic", "/map")
         self.declare_parameter("global_frame", "map")
         self.declare_parameter("publish_rate", 2.0)

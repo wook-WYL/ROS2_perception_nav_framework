@@ -50,10 +50,11 @@ docker run --rm -it \
     --privileged \
     --ipc host \
     --pid host \
+    --shm-size=256m \
     -e DISPLAY="${DISPLAY:-:0}" \
     -e NVIDIA_VISIBLE_DEVICES=all \
     -e NVIDIA_DRIVER_CAPABILITIES=all \
-    -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-99}" \
+    -e ROS_DOMAIN_ID="99" \
     -e RMW_IMPLEMENTATION="${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}" \
     -e RCUTILS_COLORIZED_OUTPUT=1 \
     -v "/tmp/.X11-unix:/tmp/.X11-unix:ro" \
