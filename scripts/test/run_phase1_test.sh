@@ -20,7 +20,7 @@
 
 # ---- Config ------------------------------------------------------------------
 PID_FILE="/tmp/phase1_test_pids.txt"
-> "$PID_FILE"  # clear pid file
+> "$PID_FILE"
 
 # ---- Cleanup ----------------------------------------------------------------
 cleanup() {
@@ -31,8 +31,6 @@ cleanup() {
     fi
     rm -f "$PID_FILE"
 }
-
-# Trap SIGINT (Ctrl+C) and SIGTERM
 trap cleanup INT TERM
 
 # ---- Helpers ----------------------------------------------------------------
@@ -54,6 +52,17 @@ if [ ! -f "$MAP_YAML" ]; then
     exit 1
 fi
 
+# ---- Cleanup leftover processes from previous runs ---------------------------
+info "Cleaning up previous ROS2 processes..."
+pkill -f "map_server" 2>/dev/null || true
+pkill -f "static_tf_broadcaster" 2>/dev/null || true
+pkill -f "fake_odom_publisher" 2>/dev/null || true
+for node in controller_server planner_server behavior_server bt_navigator \
+            waypoint_follower velocity_smoother lifecycle_manager; do
+    pkill -f "$node" 2>/dev/null || true
+done
+sleep 2
+
 # ---- Stage 1: Map Server ----------------------------------------------------
 info "[1/4] Starting nav2_map_server..."
 ros2 run nav2_map_server map_server --ros-args \
@@ -63,7 +72,6 @@ MAP_PID=$!
 echo "$MAP_PID" >> "$PID_FILE"
 sleep 3
 
-# Activate lifecycle node
 ros2 lifecycle set /map_server configure 2>/dev/null
 sleep 1
 ros2 lifecycle set /map_server activate 2>/dev/null
@@ -91,6 +99,7 @@ sleep 2
 
 # ---- Stage 4: Nav2 Bringup --------------------------------------------------
 info "[4/4] Starting Nav2 stack (planner + controller + BT + costmaps)..."
+info "  Note: SmacPlannerHybrid takes ~20s to compute heuristic lookup table"
 ros2 launch "${WS_ROOT}/launch/navigation/nav2_bringup.launch.py" \
     use_sim_time:=false \
     autostart:=true \
@@ -98,17 +107,59 @@ ros2 launch "${WS_ROOT}/launch/navigation/nav2_bringup.launch.py" \
     odom_topic:=/visual_slam/tracking/odometry &
 NAV2_PID=$!
 echo "$NAV2_PID" >> "$PID_FILE"
-sleep 8
+
+# ---- Wait for all lifecycle nodes to become active ---------------------------
+# SmacPlannerHybrid needs ~20s to compute its 20m lookup table (O(n²) on ARM).
+# We poll every 2s with a 60s timeout, showing progress indicators:
+#   ✓ = active   ○ = configured (waiting for activation)   · = not ready
+info "Waiting for Nav2 lifecycle nodes to become active (may take ~25s)..."
+ELAPSED=0; MAX_WAIT=60
+ALL_NAMES="controller_server planner_server behavior_server bt_navigator waypoint_follower velocity_smoother"
+
+while [ $ELAPSED -lt $MAX_WAIT ]; do
+    ALL_ACTIVE=true
+    for node in $ALL_NAMES; do
+        state=$(ros2 lifecycle get "/$node" 2>/dev/null | tail -1 | grep -oE "active" || echo "")
+        if [ "$state" != "active" ]; then
+            ALL_ACTIVE=false
+            break
+        fi
+    done
+    if $ALL_ACTIVE; then
+        echo ""
+        info "All Nav2 nodes active (took ${ELAPSED}s)"
+        break
+    fi
+    # Progress display every 5s
+    if [ $((ELAPSED % 5)) -eq 0 ] && [ $ELAPSED -gt 0 ]; then
+        echo -n "  [${ELAPSED}s] "
+        for node in $ALL_NAMES; do
+            state=$(ros2 lifecycle get "/$node" 2>/dev/null | tail -1 | grep -oE "active|inactive|unconfigured|finalized" || echo "-")
+            case "$state" in
+                active)   echo -n "✓" ;;
+                inactive) echo -n "○" ;;
+                *)        echo -n "·" ;;
+            esac
+        done
+        echo "  (✓=active ○=configured ·=pending)"
+    fi
+    sleep 2
+    ELAPSED=$((ELAPSED + 2))
+done
+
+if [ $ELAPSED -ge $MAX_WAIT ]; then
+    warn "Timeout after ${MAX_WAIT}s — some nodes may still be starting"
+fi
 
 # ---- Verify Lifecycle Nodes -------------------------------------------------
 echo ""
 info "=== Lifecycle Node Status ==="
-for node in controller_server planner_server behavior_server bt_navigator waypoint_follower velocity_smoother; do
+for node in $ALL_NAMES; do
     state=$(ros2 lifecycle get "/$node" 2>/dev/null | tail -1 | grep -oE "active|inactive|unconfigured|finalized" || echo "-")
     case "$state" in
         active)   echo -e "  ${GREEN}✓${NC} $node ($state)" ;;
-        inactive) echo -e "  ${YELLOW}⚠${NC}  $node ($state) — may need autostart" ;;
-        *)        echo -e "  ${RED}✗${NC} $node ($state)" ;;
+        inactive) echo -e "  ${YELLOW}⚠${NC}  $node ($state) — still in configuration phase" ;;
+        *)        echo -e "  ${RED}✗${NC} $node ($state) — lifecycle manager may still be working" ;;
     esac
 done
 

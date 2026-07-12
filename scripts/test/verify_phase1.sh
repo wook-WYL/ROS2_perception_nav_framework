@@ -71,7 +71,9 @@ ros2 launch /workspaces/ros2_framework/launch/navigation/nav2_bringup.launch.py 
 PID_LIST="$PID_LIST $!"
 
 # ---- Wait for Nav2 to Come Up ------------------------------------------------
+# SmacPlannerHybrid takes ~20s to compute heuristic lookup table on ARM.
 echo "Waiting for Nav2 nodes to become active (timeout=${TIMEOUT}s)..."
+echo "  (SmacPlannerHybrid needs ~20s for heuristic lookup table)"
 ELAPSED=0
 while [ $ELAPSED -lt $TIMEOUT ]; do
     READY=true
@@ -83,8 +85,11 @@ while [ $ELAPSED -lt $TIMEOUT ]; do
         fi
     done
     if $READY; then
-        echo "All Nav2 nodes active after ${ELAPSED}s"
+        echo "  All Nav2 nodes active after ${ELAPSED}s"
         break
+    fi
+    if [ $((ELAPSED % 10)) -eq 0 ] && [ $ELAPSED -gt 0 ]; then
+        echo "  (${ELAPSED}s elapsed, still waiting...)"
     fi
     sleep 2
     ELAPSED=$((ELAPSED + 2))

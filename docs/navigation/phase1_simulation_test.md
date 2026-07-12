@@ -349,16 +349,43 @@ contain a port with this name.
 
 ## 7. 故障排查
 
-### 7.1 lifecycle_manager 启动失败
+### 7.1 部分节点 inactive（启动不久后检查）
+
+**这是正常现象！** 在启动后立即检查时，部分节点可能显示 `inactive` 或 `-`（未配置）。
+
+**根因：** Nav2 的 `lifecycle_manager` **按顺序**配置和激活节点，每个节点必须完成当前阶段才能进入下一阶段。瓶颈在于 `planner_server`：
+
+```
+lifecycle_manager 顺序:
+  configure controller_server  →  1s
+  configure planner_server     →  ~20s  ← Smac Hybrid-A* 计算查找表
+  configure behavior_server    →  1s
+  configure bt_navigator       →  1s
+  configure waypoint_follower  →  1s
+  configure velocity_smoother  →  1s
+  activate ALL nodes           →  ~2s
+                              ≈ 28s 总计
+```
+
+**SmacPlannerHybrid** 配置时预计算 20m × 20m 的启发式查找表（`lookup_table_size: 20.0`），这是 O(n²) 运算，在 Jetson ARM 上约需 20 秒。在此期间所有后续节点处于等待状态。
+
+**正常状态时间线：**
+
+| 时间 | controller | planner | behavior | bt | waypoint | smoother |
+|------|-----------|---------|----------|-----|----------|----------|
+| 0s | · | · | · | · | · | · |
+| 3s | ○ (configured) | · | · | · | · | · |
+| 25s | ✓ (active) | ○ | · | · | · | · |
+| 30s | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+> · = pending  ○ = configured/inactive  ✓ = active
+
+**解决方案：** `run_phase1_test.sh` 和 `verify_phase1.sh` 已内置轮询等待逻辑（最长 60s），会自动等待所有节点变为 active 后才报告就绪。
 
 ```bash
-# 检查各节点状态
-ros2 lifecycle list
-
-# 手动激活
-ros2 lifecycle set /controller_server configure
-ros2 lifecycle set /controller_server activate
-# ... 对其他节点重复
+# 如果手动检查时看到 inactive 节点，等待一会再检查
+sleep 20
+ros2 lifecycle get /controller_server  # 应该变为 active
 ```
 
 ### 7.2 /map 话题为空
