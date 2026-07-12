@@ -133,6 +133,25 @@ ros2 topic pub /initialpose geometry_msgs/msg/PoseWithCovarianceStamped '{
   }
 }' --once 2>/dev/null
 
+# ---- Wait for AMCL to publish map→odom TF (Nav2 global_costmap needs "map" frame)
+info "  Waiting for AMCL to publish map→odom TF..."
+TF_READY=false
+for i in $(seq 1 15); do
+    sleep 1
+    # Check if /tf contains a transform with child_frame_id=odom and frame_id=map
+    if timeout 2 ros2 topic echo /tf --once 2>/dev/null | grep -q "frame_id: map"; then
+        TF_READY=true
+        info "  AMCL map→odom TF detected (took ${i}s) ✓"
+        break
+    fi
+done
+
+if ! $TF_READY; then
+    warn "  AMCL map→odom TF not detected after 15s."
+    warn "  Nav2 global_costmap may fail. Check: ros2 topic echo /tf"
+    warn "  Manual fix: ensure AMCL received /initialpose + /scan"
+fi
+
 # ---- Stage 5/6: Nav2 Bringup ------------------------------------------------
 info "[5/6] Starting Nav2 stack (planner + controller + BT + costmaps)..."
 ros2 launch "${WS_ROOT}/launch/navigation/nav2_bringup.launch.py" \
