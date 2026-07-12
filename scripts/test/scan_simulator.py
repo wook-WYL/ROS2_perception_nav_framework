@@ -55,9 +55,11 @@ class ScanSimulator(Node):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
-        # Cached robot pose (prevents scan flicker during TF transient)
+        # Cached robot pose (prevents scan flicker during TF transient).
+        # Initialized with valid default at map center — allows scan_simulator
+        # to bootstrap /scan before AMCL publishes map→odom TF (chicken-and-egg).
         self._cached_pose = (0.0, 0.0, 0.0)  # (x, y, yaw)
-        self._pose_valid = False
+        self._pose_valid = True  # start with default pose so /scan works immediately
 
         # Scan publisher
         self.scan_pub = self.create_publisher(LaserScan, "/scan", 10)
