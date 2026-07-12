@@ -55,6 +55,10 @@ class ScanSimulator(Node):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
+        # Cached robot pose (prevents scan flicker during TF transient)
+        self._cached_pose = (0.0, 0.0, 0.0)  # (x, y, yaw)
+        self._pose_valid = False
+
         # Scan publisher
         self.scan_pub = self.create_publisher(LaserScan, "/scan", 10)
         self.timer = self.create_timer(1.0 / SCAN_RATE, self._publish_scan)
@@ -181,7 +185,14 @@ class ScanSimulator(Node):
 
     # -- Scan publishing -------------------------------------------------------
     def _publish_scan(self):
-        """Get robot pose via TF, raycast, and publish LaserScan."""
+        """Get robot pose via TF, raycast, and publish LaserScan.
+
+        Uses a cached pose fallback: if TF lookup fails (e.g. during AMCL
+        initialization or TF conflicts), the last known good pose is reused
+        instead of dropping the scan frame. This prevents scan flicker.
+        """
+        now = self.get_clock().now().to_msg()
+
         # Get robot pose in map frame
         try:
             transform = self.tf_buffer.lookup_transform(
@@ -189,13 +200,18 @@ class ScanSimulator(Node):
             )
             rx = transform.transform.translation.x
             ry = transform.transform.translation.y
-            # Extract yaw from quaternion
             qz = transform.transform.rotation.z
             qw = transform.transform.rotation.w
             robot_yaw = math.atan2(2.0 * qw * qz, 1.0 - 2.0 * qz * qz)
+            # Update cache on successful lookup
+            self._cached_pose = (rx, ry, robot_yaw)
+            self._pose_valid = True
         except Exception:
-            # TF not available yet — publish empty scan
-            return
+            if not self._pose_valid:
+                # No cached pose available — skip this frame
+                return
+            # Use cached pose (prevents scan flicker during TF transients)
+            rx, ry, robot_yaw = self._cached_pose
 
         # Raycast for each beam
         ranges = []
@@ -208,7 +224,6 @@ class ScanSimulator(Node):
             ranges.append(float(max(dist, SCAN_RANGE_MIN)))
 
         # Build and publish LaserScan
-        now = self.get_clock().now().to_msg()
         scan = LaserScan()
         scan.header.stamp = now
         scan.header.frame_id = "base_link"

@@ -55,9 +55,22 @@ if [ ! -f "$MAP_YAML" ]; then
 fi
 
 # ---- Cleanup ----------------------------------------------------------------
-info "Cleaning up previous ROS2 processes..."
-kill $(pgrep -f "map_server\|static_tf\|fake_odom\|scan_sim\|odom_motion\|amcl\|controller_server\|planner_server\|behavior_server\|bt_navigator\|waypoint_follower\|velocity_smoother\|lifecycle_manager\|velocity_smoother" 2>/dev/null) 2>/dev/null || true
+# CRITICAL: Phase 2 uses AMCL for map→odom TF. Phase 1's static_tf_broadcaster
+# publishes a conflicting identity map→odom. Both running = scan jitter + MPPI failure.
+info "Cleaning up previous ROS2 processes (including Phase 1 leftovers)..."
+for proc in map_server static_tf_broadcaster fake_odom_publisher \
+            scan_simulator odom_motion_simulator amcl \
+            controller_server planner_server behavior_server \
+            bt_navigator waypoint_follower velocity_smoother lifecycle_manager; do
+    pkill -9 -f "$proc" 2>/dev/null || true
+done
 sleep 2
+# Verify cleanup
+REMAINING=$(ps aux 2>/dev/null | grep -E "static_tf_broadcaster|fake_odom_publisher" | grep -v grep | wc -l)
+if [ "$REMAINING" -gt 0 ]; then
+    warn "Phase 1 processes still running! TF conflict likely."
+    warn "Manual fix:  kill \$(pgrep -f static_tf_broadcaster)"
+fi
 
 # ---- Stage 1/6: Map Server --------------------------------------------------
 info "[1/6] Starting nav2_map_server..."
