@@ -120,18 +120,27 @@ sleep 1
 ros2 lifecycle set /amcl activate 2>/dev/null
 sleep 1
 
-# Set initial pose at map center (free space)
+# Set initial pose at map center (free space).
+# AMCL needs extra time after activation for DDS subscriptions to be discovered.
 info "  Setting initial pose at (0, 0, 0) in map frame..."
-ros2 topic pub /initialpose geometry_msgs/msg/PoseWithCovarianceStamped '{
-  header: {frame_id: "map"},
-  pose: {
-    pose: {
-      position: {x: 0.0, y: 0.0, z: 0.0},
-      orientation: {z: 0.0, w: 1.0}
-    },
-    covariance: [0.25,0,0,0,0,0, 0,0.25,0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0.0685]
-  }
-}' --once 2>/dev/null
+sleep 3  # wait for AMCL /initialpose subscription to be discovered
+for attempt in 1 2 3; do
+    if timeout 5 ros2 topic pub /initialpose geometry_msgs/msg/PoseWithCovarianceStamped '{
+      header: {frame_id: "map"},
+      pose: {
+        pose: {
+          position: {x: 0.0, y: 0.0, z: 0.0},
+          orientation: {z: 0.0, w: 1.0}
+        },
+        covariance: [0.25,0,0,0,0,0, 0,0.25,0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0.0685]
+      }
+    }' --once 2>/dev/null; then
+        info "  initialpose sent ✓"
+        break
+    fi
+    warn "  retry $attempt..."
+    sleep 2
+done
 
 # ---- Wait for AMCL to publish map→odom TF (Nav2 global_costmap needs "map" frame)
 info "  Waiting for AMCL to publish map→odom TF..."
