@@ -22,7 +22,7 @@ x-ros-base: &ros-base
     - NVIDIA_VISIBLE_DEVICES=all
     - NVIDIA_DRIVER_CAPABILITIES=all
     - ROS_DOMAIN_ID=99
-    - RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+    - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
     - RCUTILS_COLORIZED_OUTPUT=1
     - QT_X11_NO_MITSHM=1
     - ISAAC_ROS_WS=/workspaces/ros2_framework
