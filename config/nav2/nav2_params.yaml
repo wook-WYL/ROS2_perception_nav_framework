@@ -25,6 +25,9 @@ global_costmap:
       footprint: "[[0.3, 0.225], [0.3, -0.225], [-0.3, -0.225], [-0.3, 0.225]]"
       resolution: 0.05
       track_unknown_space: true
+      width: 100            # 100m × 100m — 防止机器人移出 costmap 边界
+      height: 100
+      rolling_window: false  # 全局 costmap 固定，不跟随机器人
       plugins: ["static_layer", "inflation_layer"]
 
       static_layer:
@@ -71,6 +74,7 @@ local_costmap:
         observation_sources: "camera_pointcloud"
         camera_pointcloud:
           topic: "/camera/depth/points"
+          reliability: 2                 # BEST_EFFORT — 匹配相机 SENSOR_DATA QoS
           max_obstacle_height: 2.0
           min_obstacle_height: 0.0
           obstacle_max_range: 5.0
