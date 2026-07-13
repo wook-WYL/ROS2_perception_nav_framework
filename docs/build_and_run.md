@@ -48,14 +48,23 @@ make build-clean                     # 容器内编译全部包（~30s）
 # 终端 1 — HOST：相机
 cd ~/workspaces/ros2_perception_nav_framework
 source install/setup.bash
+source /home/jetson/workspaces/ros2_perception_nav_framework/scripts/test/setup_host_dds.sh
 ros2 launch camera_driver camera.launch.py
 
-# 终端 2 — CONTAINER：感知 + 导航
+# 终端 2 — Docker 感知
 ros2-framework
 cd /workspaces/ros2_framework && source install/setup.bash
-ros2 launch /workspaces/ros2_framework/launch/system/system_bringup.launch.py \
-    enable_drivers:=false
+ros2 launch /workspaces/ros2_framework/launch/perception/perception_bringup.launch.py
 
+# 终端 3 — Docker 导航（等感知启动后）
+ros2-framework
+cd /workspaces/ros2_framework && source install/setup.bash
+ros2 launch /workspaces/ros2_framework/launch/navigation/navigation_pipeline.launch.py
+
+# 终端 4 — rviz2
+
+source /home/jetson/workspaces/ros2_perception_nav_framework/scripts/test/setup_host_dds.sh
+rviz2
 # ════════════════════════════════════════════════════
 # 关闭
 # ════════════════════════════════════════════════════
@@ -113,21 +122,14 @@ ros2 topic hz /camera/depth/image_raw         # → ~30 Hz
 ros2 run tf2_ros tf2_echo base_link camera_link
 ```
 
-### 终端 2 — CONTAINER：感知 + 导航
-
-```bash
+# 终端 2 — Docker 感知
 ros2-framework
-cd /workspaces/ros2_framework
-source install/setup.bash
-
-ros2 launch /workspaces/ros2_framework/launch/system/system_bringup.launch.py \
-    enable_drivers:=false
-```
-
-> **`enable_drivers:=false` 是必需的**：相机已在 HOST 运行，跳过容器内相机驱动。
-
+cd /workspaces/ros2_framework && source install/setup.bash
 ros2 launch /workspaces/ros2_framework/launch/perception/perception_bringup.launch.py
 
+# 终端 3 — Docker 导航（等感知启动后）
+ros2-framework
+cd /workspaces/ros2_framework && source install/setup.bash
 ros2 launch /workspaces/ros2_framework/launch/navigation/navigation_pipeline.launch.py
 验证：
 ```bash
@@ -211,11 +213,60 @@ ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
 
 ## 7. RViz 可视化
 
+### 启动
+
 ```bash
+# 方式 1：宿主机启动（推荐 — DDS 发现正常时）
+source /home/jetson/workspaces/ros2_perception_nav_framework/scripts/test/setup_host_dds.sh
+rviz2 -d /home/jetson/workspaces/ros2_perception_nav_framework/config/rviz/navigation.rviz
+
+# 方式 2：Docker 容器内启动
 make rviz
-# 或容器内:
+# 或手动：
 rviz2 -d /workspaces/ros2_framework/config/rviz/navigation.rviz
 ```
+
+### 需要添加的 Display
+
+启动 RViz 后，按以下顺序添加显示项：
+
+| # | Display 类型 | Topic | 用途 |
+|---|-------------|-------|------|
+| 1 | **TF** | `/tf` | 坐标系可视化。确认 `map→odom→base_link→camera_link` 链路完整 |
+| 2 | **Map** | `/map` | 全局占据地图（Nvblox → bridge） |
+| 3 | **Map** (Global Costmap) | `/global_costmap/costmap` | 全局代价地图。QoS 选 Reliable |
+| 4 | **Map** (Local Costmap) | `/local_costmap/costmap` | 局部代价地图。QoS 选 Reliable |
+| 5 | **Path** (Global Plan) | `/plan` | 绿色虚线 — 全局规划路径 |
+| 6 | **Path** (Local Plan) | `/local_plan` | 黄色 — MPPI 局部轨迹 |
+| 7 | **Polygon** (Footprint) | `/global_costmap/published_footprint` | 橙色 — 机器人轮廓 |
+| 8 | **PointCloud2** (Depth) | `/camera/depth/points` | 深度点云 |
+| 9 | **MarkerArray** (MPPI) | `/marker` | MPPI 采样轨迹可视化 |
+| 10 | **Odometry** (VSLAM) | `/visual_slam/tracking/odometry` | 蓝色轨迹 — 里程计路径 |
+
+### 可选高级 Display
+
+| # | Display 类型 | Topic | 用途 |
+|---|-------------|-------|------|
+| 11 | **NvbloxVoxelBlockLayer** | `/nvblox_node/color_layer` | TSDF 3D 体素（需 `nvblox_rviz_plugin`） |
+| 12 | **NvbloxMesh** | `/nvblox_node/mesh` | 3D Mesh 重建 |
+| 13 | **PointCloud2** (ESDF) | `/nvblox_node/static_esdf_pointcloud` | ESDF 点云切片 |
+
+### RViz 预设配置文件
+
+| 文件 | 用途 |
+|------|------|
+| `config/rviz/navigation.rviz` | **推荐** — 导航调试布局（含 costmap、plan、footprint、MPPI） |
+| `config/rviz/default.rviz` | 全系统调试布局（含 Nvblox mesh、ESDF、TF） |
+| `config/rviz/nvblox.rviz` | Nvblox 专用 — TSDF/ESDF 3D 可视化 |
+
+### 验证步骤
+
+1. **Fixed Frame** 设为 `map`
+2. TF 显示绿色箭头：`map → odom → base_link → camera_link`
+3. `/map` 显示 Nvblox 占据栅格
+4. `/plan` 显示绿色全局路径（需发送 2D Goal Pose）
+5. `/local_plan` 显示黄色 MPPI 采样轨迹
+6. 机器人 Footprint 不穿过障碍物
 
 ---
 

@@ -80,6 +80,7 @@ See the [docs/](docs/) directory:
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | Contribution guide for new developers |
 | [docs/DOCUMENTATION_STANDARDS.md](docs/DOCUMENTATION_STANDARDS.md) | Documentation formatting and quality standards |
 | [docs/navigation/startup_guide.md](docs/navigation/startup_guide.md) | **Official startup guide** (authoritative reference) |
+| [docs/build_and_run.md](docs/build_and_run.md) | Build commands, launch flow, RViz setup, recording |
 | [docs/system_overview.md](docs/system_overview.md) | Architecture, modules, data flow (Mermaid diagrams) |
 | [docs/docker_guide.md](docs/docker_guide.md) | Docker build, compose profiles, DDS config |
 | [docs/workspace_guide.md](docs/workspace_guide.md) | Directory layout, naming conventions, how to extend |
@@ -87,9 +88,20 @@ See the [docs/](docs/) directory:
 | [docs/launch_tree.md](docs/launch_tree.md) | Launch hierarchy, startup timing, conditional flags |
 | [docs/topic_flow.md](docs/topic_flow.md) | Topic publishing chains, QoS profiles, message types |
 | [docs/tf_tree.md](docs/tf_tree.md) | TF coordinate frame tree (REP-105 compliant) |
-| [docs/build_and_run.md](docs/build_and_run.md) | Build commands, make targets, test, record, deploy |
 | [docs/dependency.md](docs/dependency.md) | System/ROS2/Isaac ROS/Nav2 dependency map |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Common issues, debug commands, performance tuning |
+| [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md) | Git workflow for team collaboration |
+| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | Contribution guide for new developers |
+
+### Parameter Tuning
+
+| Document | Module | Config File |
+|----------|--------|-------------|
+| [docs/tuning/robot_tuning.md](docs/tuning/robot_tuning.md) | Robot dimensions & kinematics | `config/robot/robot_params.yaml` |
+| [docs/tuning/camera_tuning.md](docs/tuning/camera_tuning.md) | Gemini 335L camera | `config/camera/gemini335l_params.yaml` |
+| [docs/tuning/vslam_tuning.md](docs/tuning/vslam_tuning.md) | Visual SLAM | `src/perception/visual_slam/config/visual_slam_params.yaml` |
+| [docs/tuning/nvblox_tuning.md](docs/tuning/nvblox_tuning.md) | Nvblox 3D mapping | `src/perception/nvblox/config/nvblox_base.yaml` |
+| [docs/tuning/nav2_tuning.md](docs/tuning/nav2_tuning.md) | Nav2 navigation | `config/nav2/nav2_params.yaml` |
 
 ## Requirements
 

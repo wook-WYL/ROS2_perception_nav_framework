@@ -118,6 +118,17 @@ DOCKER (ros2_framework:dev)
 | [navigation_performance.md](navigation/navigation_performance.md) | 导航性能调优 |
 | [navigation_tf.md](navigation/navigation_tf.md) | 导航 TF 要求 |
 
+### Parameter Tuning (`tuning/`)
+
+| Document | Description |
+|----------|-------------|
+| [tuning/README.md](tuning/README.md) | 参数调优索引与工作流 |
+| [tuning/robot_tuning.md](tuning/robot_tuning.md) | 机器人参数 — 尺寸、速度限制、传感器位姿 |
+| [tuning/camera_tuning.md](tuning/camera_tuning.md) | 相机参数 — 深度、IR、IMU、噪声过滤 |
+| [tuning/vslam_tuning.md](tuning/vslam_tuning.md) | VSLAM 参数 — VIO、IMU 融合、定位灵敏度 |
+| [tuning/nvblox_tuning.md](tuning/nvblox_tuning.md) | Nvblox 参数 — 体素、ESDF、GPU 内存 |
+| [tuning/nav2_tuning.md](tuning/nav2_tuning.md) | Nav2 参数 — MPPI、Smac Planner、代价地图 |
+
 ### Stability Analysis (`stability/`)
 
 | Document | Description |
