@@ -137,7 +137,7 @@ Visualization Manager:
           Name: Nvblox Occupancy Slice
           Enabled: true
           Topic:
-            Value: /nvblox_node/map_slice
+            Value: /nvblox_node/static_map_slice
             Depth: 5
             Durability Policy: Volatile
             History Policy: Keep Last

@@ -49,7 +49,7 @@ Visualization Manager:
     - Class: rviz_default_plugins/Map
       Name: ESDF Slice
       Enabled: true
-      Topic: /nvblox_node/combined_esdf_slice
+      Topic: /nvblox_node/static_esdf_pointcloud
       Color Scheme: costmap
       Alpha: 0.5
 
@@ -89,7 +89,7 @@ Visualization Manager:
     - Class: rviz_default_plugins/PointCloud2
       Name: Depth Cloud
       Enabled: true
-      Topic: /camera/depth/color/points
+      Topic: /camera/depth/points
       Color Transformer: RGB8
       Decay Time: 0
 
